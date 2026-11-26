@@ -1,4 +1,5 @@
 import pytest
+from django.urls import reverse
 
 from kitchentrace.core.enums import Role
 from kitchentrace.operations.models import RetainedSample
@@ -70,3 +71,14 @@ def test_post_with_foreign_id_creates_nothing(org, other_org, member, client_for
     assert response.status_code == 200
     assert response.context["form"].errors["meal"]
     assert not RetainedSample.objects.filter(org=org).exists()
+
+
+@pytest.mark.django_db
+def test_lot_options_hold_own_org_only(org, member, client_for, foreign_rows):
+    mine = LotFactory(org=org)
+    client = client_for(member(Role.KITCHEN_STAFF))
+    for name, key in (("batch_lot_options", "lots"), ("incident_lot_options", "suspect_lots")):
+        for params in ({}, {"q": FOREIGN}, {"q": "ZZ", key: [foreign_rows.pk]}):
+            html = client.get(reverse(name), params).content.decode()
+            assert FOREIGN not in html
+        assert mine.code in client.get(reverse(name)).content.decode()
