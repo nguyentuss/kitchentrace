@@ -3,7 +3,7 @@ from typing import Any
 from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.mixins import AccessMixin
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
@@ -43,9 +43,20 @@ class Rows(Guarded, ListView):
     """The newest rows of one table."""
 
     permission = Permission.RECORD
+    search_fields: tuple[str, ...] = ()
 
     def get_queryset(self) -> Any:
-        return super().get_queryset()[:ROWS]
+        qs = super().get_queryset()
+        q = self.request.GET.get("q", "").strip()
+        if q and self.search_fields:
+            match = Q()
+            for field in self.search_fields:
+                match |= Q(**{f"{field}__icontains": q})
+            qs = qs.filter(match).distinct()
+        return qs[:ROWS]
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        return super().get_context_data(q=self.request.GET.get("q", "").strip(), **kwargs)
 
 
 class DeliveryList(Rows):
@@ -64,6 +75,7 @@ class BatchList(Rows):
 
 class ServingList(Rows):
     template_name = "serving_list.html"
+    search_fields = ("location__name", "batches__dish")
     queryset = (
         Serving.objects.select_related("location")
         .prefetch_related("batches")
@@ -73,12 +85,19 @@ class ServingList(Rows):
 
 class LotList(Rows):
     template_name = "lot_list.html"
+    search_fields = (
+        "product",
+        "supplier_lot_code",
+        "delivery__supplier__name",
+        "delivery__invoice_ref",
+    )
     queryset = Lot.objects.select_related("delivery__supplier").with_state().order_by("-pk")
 
 
 class IncidentList(Rows):
     permission = Permission.INVESTIGATE
     template_name = "incident_list.html"
+    search_fields = ("title", "description", "serving__location__name")
     queryset = (
         Incident.objects.select_related("serving__location")
         .annotate(hold_count=Count("holds"))
