@@ -138,17 +138,41 @@ def test_a_hold_that_ended_cannot_end_again(client_for, manager, world):
 @pytest.mark.parametrize(("total", "rows"), [(2, 3), ("hai", 1)])
 def test_add_row_button_shows_one_more_lot_row_and_saves_nothing(client_for, staff, total, rows):
     data = {
-        "supplier": SupplierFactory().pk,
-        "received_at": STAMP,
         "lots-TOTAL_FORMS": total,
         "lots-INITIAL_FORMS": 0,
         "add_row": "1",
         "lots-0-product": "Gạo",
     }
     response = _post(client_for(staff), "delivery_new", data)
+    html = response.content.decode()
     assert response.status_code == 200
-    assert response.content.decode().count("<legend>Lô ") == rows
+    assert html.count("<legend>Lô ") == rows
+    assert 'class="errorlist"' not in html
     assert Delivery.objects.count() == 0
+
+
+def test_remove_row_drops_chosen_lot_and_keeps_remaining_values(client_for, staff):
+    data = {
+        "lots-TOTAL_FORMS": 2,
+        "lots-INITIAL_FORMS": 0,
+        "lots-0-product": "Gạo",
+        "lots-1-product": "Rau",
+        "lots-1-unit": "kg",
+        "remove_row": "0",
+    }
+    html = _post(client_for(staff), "delivery_new", data).content.decode()
+    assert html.count("<legend>Lô ") == 1
+    assert 'value="Rau"' in html
+    assert 'value="Gạo"' not in html
+    assert 'class="errorlist"' not in html
+    assert Delivery.objects.count() == 0
+
+    bad = _post(
+        client_for(staff),
+        "delivery_new",
+        {"lots-TOTAL_FORMS": 1, "lots-INITIAL_FORMS": 0, "remove_row": "x"},
+    ).content.decode()
+    assert bad.count("<legend>Lô ") == 1
 
 
 def test_time_shows_in_the_time_zone_of_the_configuration(client_for, manager):
@@ -275,3 +299,31 @@ def test_incident_detail_offers_inline_hold_only_for_available_backward_lots(
         f'<input type="hidden" name="lot" value="{free.pk}">'
         not in client.get(url).content.decode()
     )
+
+
+def test_record_forms_show_choice_context_empty_hints_and_cancel_link(client_for, staff):
+    client = client_for(staff)
+
+    delivery_html = client.get(reverse("delivery_new")).content.decode()
+    assert "Chưa có nhà cung cấp." in delivery_html
+    assert f'href="{reverse("delivery_list")}"' in delivery_html
+
+    batch_html = client.get(reverse("batch_new")).content.decode()
+    assert "Chưa có lô hàng khả dụng." in batch_html
+    assert f'href="{reverse("batch_list")}"' in batch_html
+
+    serving_html = client.get(reverse("serving_new")).content.decode()
+    assert "Chưa có điểm phục vụ." in serving_html
+    assert "Chưa có mẻ nấu khả dụng." in serving_html
+    assert f'href="{reverse("serving_list")}"' in serving_html
+
+    lot = LotFactory(product="Thịt bò", quantity=5, unit="kg")
+    batch = BatchFactory(dish="Phở bò", prepared_at=datetime(2026, 6, 10, 4, 30, tzinfo=UTC))
+
+    batch_html = client.get(reverse("batch_new")).content.decode()
+    assert f"5 kg · {lot.delivery.supplier}" in batch_html
+    assert "Chưa có lô hàng khả dụng." not in batch_html
+
+    serving_html = client.get(reverse("serving_new")).content.decode()
+    assert f"{batch} · 10/06 11:30" in serving_html
+    assert "Chưa có mẻ nấu khả dụng." not in serving_html
