@@ -249,3 +249,20 @@ def test_incident_detail_shows_total_exposed_headcount(client_for, manager, worl
         .content.decode()
     )
     assert "Tổng số suất: 35." in html
+
+
+def test_incident_detail_offers_inline_hold_only_for_available_backward_lots(
+    client_for, manager, world
+):
+    free = LotFactory(product="Rau muống")
+    world.serving.batches.get().lots.add(free)
+    client = client_for(manager)
+    url = reverse("incident_detail", args=[world.incident.pk])
+    html = client.get(url).content.decode()
+    assert f'<input type="hidden" name="lot" value="{free.pk}">' in html
+    assert f'<input type="hidden" name="lot" value="{world.lot.pk}">' not in html
+    assert _post(client, "hold_new", {"lot": free.pk}, world.incident.pk).url == url
+    assert (
+        f'<input type="hidden" name="lot" value="{free.pk}">'
+        not in client.get(url).content.decode()
+    )
