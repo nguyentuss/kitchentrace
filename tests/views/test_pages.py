@@ -210,3 +210,32 @@ def test_use_cases_run_through_the_pages_with_plain_posts(staff, manager):
     assert "Đã hủy" in boss.get(reverse("lot_list")).content.decode()
     assert cook.get(reverse("incident_list")).status_code == 403
     assert greens.holds.count() == 0
+
+
+def test_list_search_filters_lots_servings_and_incidents(client_for, manager):
+    client = client_for(manager)
+    target = LotFactory(product="Thịt bò", supplier_lot_code="LOT-BEEF-99")
+    LotFactory(product="Gạo")
+    batch = BatchFactory(dish="Phở bò", lots=[target])
+    serving = ServingFactory(location=LocationFactory(name="Nhà ăn A"), batches=[batch])
+    ServingFactory(location=LocationFactory(name="Nhà ăn B"))
+    _post(
+        client,
+        "incident_new",
+        {"title": "Nghi thịt bò", "description": "Đau bụng", "serving": serving.pk},
+    )
+    _post(
+        client, "incident_new", {"title": "Khác", "description": "Không liên quan", "serving": ""}
+    )
+
+    lots_html = client.get(reverse("lot_list"), {"q": "LOT-BEEF-99"}).content.decode()
+    assert "Thịt bò" in lots_html
+    assert "Gạo" not in lots_html
+
+    servings_html = client.get(reverse("serving_list"), {"q": "Phở bò"}).content.decode()
+    assert "Nhà ăn A" in servings_html
+    assert "Nhà ăn B" not in servings_html
+
+    incidents_html = client.get(reverse("incident_list"), {"q": "Nghi thịt bò"}).content.decode()
+    assert "Nghi thịt bò" in incidents_html
+    assert "Khác" not in incidents_html
