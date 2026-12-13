@@ -212,11 +212,12 @@ def test_use_cases_run_through_the_pages_with_plain_posts(staff, manager):
     assert greens.holds.count() == 0
 
 
-def test_list_search_filters_lots_servings_and_incidents(client_for, manager):
+def test_list_search_filters_lots_batches_servings_and_incidents(client_for, manager):
     client = client_for(manager)
     target = LotFactory(product="Thịt bò", supplier_lot_code="LOT-BEEF-99")
     LotFactory(product="Gạo")
     batch = BatchFactory(dish="Phở bò", lots=[target])
+    BatchFactory(dish="Cháo gà")
     serving = ServingFactory(location=LocationFactory(name="Nhà ăn A"), batches=[batch])
     ServingFactory(location=LocationFactory(name="Nhà ăn B"))
     _post(
@@ -231,6 +232,10 @@ def test_list_search_filters_lots_servings_and_incidents(client_for, manager):
     lots_html = client.get(reverse("lot_list"), {"q": "LOT-BEEF-99"}).content.decode()
     assert "Thịt bò" in lots_html
     assert "Gạo" not in lots_html
+
+    batches_html = client.get(reverse("batch_list"), {"q": "LOT-BEEF-99"}).content.decode()
+    assert "Phở bò" in batches_html
+    assert "Cháo gà" not in batches_html
 
     servings_html = client.get(reverse("serving_list"), {"q": "Phở bò"}).content.decode()
     assert "Nhà ăn A" in servings_html
