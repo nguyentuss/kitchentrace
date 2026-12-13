@@ -1,31 +1,30 @@
-from collections.abc import Callable
+from typing import Any
 
-from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.db import models
 
-from kitchentrace.core.enums import Role
+
+class Role(models.TextChoices):
+    STAFF = "STAFF", "Nhân viên bếp"
+    MANAGER = "MANAGER", "Quản lý bếp"
+    ADMIN = "ADMIN", "Quản trị"
+
+
+class UserManager(DjangoUserManager["User"]):
+    def create_superuser(
+        self, username: str, email: str | None = None, password: str | None = None, **extra: Any
+    ) -> "User":
+        extra.setdefault("role", Role.ADMIN)
+        return super().create_superuser(username, email, password, **extra)
 
 
 class User(AbstractUser):
-    must_change_password = models.BooleanField(default=False)
-    is_verified: Callable[[], bool]  # set by the django-otp middleware on each request
+    role = models.CharField("vai trò", max_length=16, choices=Role.choices, default=Role.STAFF)
 
+    objects = UserManager()  # type: ignore[misc]
 
-class Organization(models.Model):
-    name = models.CharField(max_length=200, unique=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self) -> str:
-        return self.name
-
-
-class Membership(models.Model):
-    user = models.OneToOneField(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="membership"
-    )
-    org = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name="memberships")
-    role = models.CharField(max_length=32, choices=Role.choices)
-
-    def __str__(self) -> str:
-        return f"{self.user}@{self.org}:{self.role}"
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        # The role is the one source of access to the admin site.
+        self.is_staff = self.is_superuser = self.role == Role.ADMIN
+        super().save(*args, **kwargs)

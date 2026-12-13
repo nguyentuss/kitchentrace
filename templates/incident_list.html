@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Sự cố{% endblock %}{% block content %}
+<h1>Sự cố</h1>
+<p><a class="btn" href="{% url 'incident_new' %}">Báo sự cố</a></p>
+<table>
+<thead><tr><th>Lúc báo</th><th>Tiêu đề</th><th>Buổi phục vụ</th><th>Lệnh giữ</th><th>Trạng thái</th></tr></thead>
+<tbody>
+{% for incident in object_list %}
+<tr><td>{{ incident.reported_at|date:"d/m/Y H:i" }}</td><td><a href="{% url 'incident_detail' incident.pk %}">{{ incident.title }}</a></td><td>{{ incident.serving|default:"" }}</td><td>{{ incident.hold_count }}</td><td>{% if incident.closed_at %}Đã đóng{% else %}Đang mở{% endif %}</td></tr>
+{% empty %}
+<tr><td colspan="5">Chưa có sự cố.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

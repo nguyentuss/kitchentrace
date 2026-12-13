@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}{{ title }}{% endblock %}{% block content %}
+<h1>{{ title }}</h1>
+<form method="post">{% csrf_token %}
+{{ form.as_div }}
+<h2>Lô hàng</h2>
+{{ form.rows.management_form }}
+{{ form.rows.non_form_errors }}
+{% for row in form.rows %}
+<fieldset><legend>Lô {{ forloop.counter }}</legend>{{ row.as_div }}</fieldset>
+{% endfor %}
+<p>
+<button class="btn secondary" type="submit" name="add_row" value="1" formnovalidate>Thêm một lô</button>
+<button class="btn" type="submit">{{ submit }}</button>
+</p>
+</form>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}{% block title %}{{ object }}{% endblock %}{% block content %}
+<h1>{{ object }}</h1>
+<p>{{ object.description }}</p>
+<p>Báo bởi {{ object.reported_by.username }} lúc {{ object.reported_at|date:"d/m/Y H:i" }}.
+{% if object.serving %}Buổi phục vụ gốc: <a href="{% url 'trace_serving' object.serving.pk %}">{{ object.serving }}</a>.{% endif %}</p>
+{% if object.closed_at %}
+<p>Đã đóng bởi {{ object.closed_by.username }} lúc {{ object.closed_at|date:"d/m/Y H:i" }}. Kết luận: {{ object.conclusion }}</p>
+{% endif %}
+
+{% if backward %}
+<h2>Truy vết ngược của buổi phục vụ gốc</h2>
+{% include "trace_sources.html" %}
+{% endif %}
+
+<h2>Lệnh giữ</h2>
+{{ end_form.non_field_errors }}
+<table>
+<thead><tr><th>Lô</th><th>Giữ lúc</th><th>Kết quả</th><th>Thao tác</th></tr></thead>
+<tbody>
+{% for hold in holds %}
+<tr><td><a href="{% url 'trace_lot' hold.lot_id %}">{{ hold.lot }}</a></td><td>{{ hold.placed_at|date:"d/m/Y H:i" }}</td>
+<td>{% if hold.ended_at %}{{ hold.get_outcome_display }} lúc {{ hold.ended_at|date:"d/m/Y H:i" }}{% else %}Đang giữ{% endif %}</td>
+<td>{% if not hold.ended_at %}
+<form method="post" action="{% url 'hold_end' hold.pk %}" class="inline">{% csrf_token %}
+<button class="btn secondary" type="submit" name="outcome" value="RELEASED">Cho dùng lại</button>
+<button class="btn danger" type="submit" name="outcome" value="DISCARDED">Hủy bỏ</button>
+</form>{% endif %}</td></tr>
+{% empty %}
+<tr><td colspan="4">Chưa có lệnh giữ.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+
+<h2>Buổi phục vụ đã nhận hàng từ lô bị giữ</h2>
+<table>
+<thead><tr><th>Lúc phục vụ</th><th>Điểm phục vụ</th><th>Số suất</th></tr></thead>
+<tbody>
+{% for serving in exposed %}
+<tr><td><a href="{% url 'trace_serving' serving.pk %}">{{ serving.served_at|date:"d/m/Y H:i" }}</a></td><td>{{ serving.location }}</td><td>{{ serving.headcount }}</td></tr>
+{% empty %}
+<tr><td colspan="3">Chưa có.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+
+{% if not object.closed_at %}
+<h2>Giữ một lô</h2>
+<form method="post" action="{% url 'hold_new' object.pk %}">{% csrf_token %}
+{{ hold_form.as_div }}
+<p><button class="btn" type="submit">Giữ lô</button></p>
+</form>
+<h2>Đóng sự cố</h2>
+<form method="post" action="{% url 'incident_close' object.pk %}">{% csrf_token %}
+{{ close_form.as_div }}
+<p><button class="btn" type="submit">Đóng sự cố</button></p>
+</form>
+{% endif %}
+{% endblock %}

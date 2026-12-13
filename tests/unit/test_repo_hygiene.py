@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 
+import pytest
 from django.urls import reverse
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -48,8 +49,36 @@ def test_pages_load_no_remote_script(client):
     assert '<script src="http' not in html
 
 
-def test_no_dead_module():
-    assert importlib.util.find_spec("kitchentrace.incidents.permissions") is None
+CHANGE_NOTES = (
+    (
+        "id of a pull request or an issue",
+        r"\b(?:PR|MR)[- ]?#?\d+\b|(?i:\b(?:pull request|merge request|issue) #?\d+\b)",
+    ),
+    ("path into a plan folder", r"\bdocs/plan\b"),
+    (
+        "note about a later change",
+        r"(?i:\b(?:planned in|removes this (?:line|mark|entry)"
+        r"|in a later (?:change|pull request|release))\b)",
+    ),
+    ("marker of work that is not done", r"\b(?:TODO|FIXME|XXX|HACK|xfail)\b"),
+    ("phrase that closes a defect id", r"(?i:\b(?:closes|fixes|resolves) (?:#|[a-z]+-?)\d+\b)"),
+)
+
+
+def test_text_names_no_change():
+    import re
+
+    tool = _load_tool()
+    hits = []
+    for path in tool._files(ROOT):
+        if path == Path(__file__).resolve():
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            for label, pattern in CHANGE_NOTES:
+                if re.search(pattern, line):
+                    hits.append(f"{path.relative_to(ROOT)}:{number}: {label}")
+                    break
+    assert hits == []
 
 
 def _load_mermaid_tool():
@@ -76,6 +105,18 @@ def test_mermaid_blocks_finds_each_block(tmp_path):
     ]
 
 
+def test_svg_width_reads_the_view_box_of_the_root_tag():
+    tool = _load_mermaid_tool()
+    svg = (
+        '<svg id="m" width="100%" viewBox="-8 -8 912.5 300" style="max-width: 912.5px;">'
+        '<svg viewBox="0 0 10 10"></svg></svg>'
+    )
+    assert tool.svg_width(svg) == 912.5
+    assert tool.svg_width(svg) > tool.MAX_WIDTH
+    with pytest.raises(ValueError, match="viewBox"):
+        tool.svg_width("<svg></svg>")
+
+
 def test_mermaid_blocks_ignores_other_code(tmp_path):
     tool = _load_mermaid_tool()
     page = tmp_path / "page.md"
@@ -99,7 +140,21 @@ def test_env_example_lists_each_variable():
     prod = (ROOT / "kitchentrace" / "settings" / "prod.py").read_text(encoding="utf-8")
     base = (ROOT / "kitchentrace" / "settings" / "base.py").read_text(encoding="utf-8")
     read = set(re.findall(r'(?:_required|_flag|environ\.get)\(\s*"([A-Z_]+)"', prod + base))
+    compose = (ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8")
+    read |= set(re.findall(r"\$\{([A-Z_]+)", compose))
     read.discard("DJANGO_SETTINGS_MODULE")
     example = (ROOT / ".env.example").read_text(encoding="utf-8")
     named = set(re.findall(r"^#?\s*([A-Z][A-Z_]+)=", example, flags=re.M))
     assert read - named == set()
+
+
+def test_production_compose_publishes_each_port_on_loopback():
+    import re
+
+    compose = (ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8")
+    lists = re.findall(r"^\s*ports:\s*\[(.*)\]\s*$", compose, re.M)
+    # The test reads only a one-line list, so each ports key must be in that form.
+    assert lists
+    assert len(lists) == len(re.findall(r"^\s*ports:", compose, re.M))
+    entries = [e.strip() for e in ",".join(lists).split(",")]
+    assert [e for e in entries if not re.fullmatch(r'"127\.0\.0\.1:[^"]+"', e)] == []

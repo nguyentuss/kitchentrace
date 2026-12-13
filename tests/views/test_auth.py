@@ -1,14 +1,13 @@
 from datetime import timedelta
 
 import pytest
-import time_machine
+from axes.models import AccessAttempt
+from django.db.models import F
 from django.urls import reverse
-from django.utils import timezone
 
-from kitchentrace.core.enums import Role
-from tests.factories import MembershipFactory, UserFactory
-
-PASSWORD = "TestPass123!"
+from kitchentrace.accounts.models import Role
+from kitchentrace.web.middleware import client_address
+from tests.factories import PASSWORD, UserFactory
 
 
 @pytest.fixture
@@ -17,22 +16,39 @@ def lockout(settings):
 
 
 @pytest.fixture
-def staff(member):
-    return member(Role.KITCHEN_STAFF)
+def prod_lockout(settings, prod):
+    for name in dir(prod):
+        if name.startswith("AXES_"):
+            setattr(settings, name, getattr(prod, name))
 
 
-def _login(client, user, password=PASSWORD):
-    return client.post(reverse("login"), {"username": user.username, "password": password})
+def _login(client, user, password=PASSWORD, **extra):
+    return client.post(reverse("login"), {"username": user.username, "password": password}, **extra)
 
 
-def test_anonymous_visitor_is_sent_to_the_login_page(client):
-    response = client.get("/receiving/")
+@pytest.mark.django_db
+@pytest.mark.parametrize("name", ["home", "password_change", "password_change_done"])
+def test_anonymous_visitor_is_sent_to_the_login_page(client, name):
+    response = client.get(reverse(name))
     assert response.status_code == 302
     assert response.url.startswith(reverse("login"))
 
 
-def test_login_page_still_works(client):
-    assert client.get(reverse("login")).status_code == 200
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", list(Role))
+def test_each_role_logs_in_and_sees_the_home_page(client, role):
+    user = UserFactory(role=role)
+    assert _login(client, user).url == reverse("home")
+    html = client.get(reverse("home")).content.decode()
+    assert user.get_role_display() in html
+    assert (reverse("admin:index") in html) == (role == Role.ADMIN)
+
+
+@pytest.mark.django_db
+def test_logout_ends_the_session(client_for, staff):
+    client = client_for(staff)
+    assert client.post(reverse("logout")).url == reverse("login")
+    assert "_auth_user_id" not in client.session
 
 
 @pytest.mark.django_db
@@ -42,8 +58,7 @@ def test_login_page_still_works(client):
     ids=["short", "common", "numeric"],
 )
 def test_weak_passwords_are_refused(new_password, staff, client_for):
-    client = client_for(staff)
-    response = client.post(
+    response = client_for(staff).post(
         reverse("password_change"),
         {"old_password": PASSWORD, "new_password1": new_password, "new_password2": new_password},
     )
@@ -61,34 +76,23 @@ def test_strong_password_is_accepted(staff, client_for):
         reverse("password_change"),
         {"old_password": PASSWORD, "new_password1": new, "new_password2": new},
     )
-    assert response.status_code == 302
+    assert response.url == reverse("password_change_done")
     staff.refresh_from_db()
     assert staff.check_password(new)
-    assert client.get("/").status_code == 200
+    assert client.get(reverse("password_change_done")).status_code == 200
 
 
 @pytest.mark.django_db
 @pytest.mark.usefixtures("lockout")
-def test_sixth_login_is_locked(client, staff):
+def test_sixth_login_is_locked_for_15_minutes(client, staff):
     for _ in range(4):
         assert _login(client, staff, "wrong-password").status_code == 200
     _login(client, staff, "wrong-password")
     response = _login(client, staff)
     assert response.status_code == 429
-    assert "accounts/locked.html" in [t.name for t in response.templates]
     assert "15 phút" in response.content.decode()
-
-
-@pytest.mark.django_db
-@pytest.mark.usefixtures("lockout")
-def test_lock_ends_after_15_minutes(client, staff):
-    with time_machine.travel(timezone.now(), tick=False) as traveller:
-        for _ in range(5):
-            _login(client, staff, "wrong-password")
-        assert _login(client, staff).status_code == 429
-        traveller.shift(timedelta(minutes=16))
-        response = _login(client, staff)
-    assert response.status_code == 302
+    AccessAttempt.objects.update(attempt_time=F("attempt_time") - timedelta(minutes=16))
+    assert _login(client, staff).status_code == 302
 
 
 @pytest.mark.django_db
@@ -104,84 +108,44 @@ def test_success_resets_the_count(client, staff):
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("prod_lockout")
+def test_lockout_behind_the_proxy_counts_the_address_that_the_proxy_adds(client, staff):
+    a, b = "198.51.100.7", "198.51.100.8"
+    for n in range(5):
+        _login(client, staff, "wrong-password", headers={"X-Forwarded-For": f"10.0.0.{n}, {a}"})
+    assert _login(client, staff, headers={"X-Forwarded-For": f"{b}, {a}"}).status_code == 429
+    assert _login(client, staff, headers={"X-Forwarded-For": f"{a}, {b}"}).status_code == 302
+    assert _login(client, staff, REMOTE_ADDR=a).status_code == 429
+
+
+@pytest.mark.parametrize(
+    ("forwarded", "expected"),
+    [
+        ("10.0.0.1, 198.51.100.7", "198.51.100.7"),
+        ("198.51.100.7", "198.51.100.7"),
+        ("2001:db8::1", "2001:db8::1"),
+        ("198.51.100.7,", "203.0.113.9"),
+        ("   ", "203.0.113.9"),
+        ("198.51.100.7:5678", "203.0.113.9"),
+        ("unknown", "203.0.113.9"),
+        ("1" * 5000, "203.0.113.9"),
+        ("fe80::1%eth0", "203.0.113.9"),
+        ("::1%" + "x" * 5000, "203.0.113.9"),
+        (None, "203.0.113.9"),
+    ],
+)
+def test_client_address_takes_the_last_forwarded_entry_only_when_it_is_an_address(
+    rf, forwarded, expected
+):
+    headers = {} if forwarded is None else {"X-Forwarded-For": forwarded}
+    request = rf.post("/", headers=headers, REMOTE_ADDR="203.0.113.9")
+    assert client_address(request) == expected
+
+
+@pytest.mark.django_db
 def test_inactive_user_cannot_log_in(client):
     user = UserFactory(is_active=False)
-    MembershipFactory(user=user)
     response = _login(client, user)
     assert response.status_code == 200
     assert response.context["form"].non_field_errors()
     assert "_auth_user_id" not in client.session
-
-
-@pytest.mark.django_db
-def test_idle_session_ends(staff, client_for):
-    with time_machine.travel(timezone.now(), tick=False) as traveller:
-        client = client_for(staff)
-        assert client.get("/").status_code == 200
-        traveller.shift(timedelta(minutes=31))
-        response = client.get("/receiving/")
-    assert response.status_code == 302
-    assert response.url.startswith(reverse("login"))
-
-
-@pytest.mark.django_db
-def test_active_session_stays_open_inside_the_idle_limit(staff, client_for):
-    with time_machine.travel(timezone.now(), tick=False) as traveller:
-        client = client_for(staff)
-        traveller.shift(timedelta(minutes=29))
-        assert client.get("/receiving/").status_code == 200
-
-
-@pytest.mark.django_db
-def test_session_ends_after_8_hours(staff, client_for):
-    with time_machine.travel(timezone.now(), tick=False) as traveller:
-        client = client_for(staff)
-        for _ in range(23):
-            traveller.shift(timedelta(minutes=20))
-            assert client.get("/receiving/").status_code == 200
-        traveller.shift(timedelta(minutes=20 * 2))
-        response = client.get("/receiving/")
-    assert response.status_code == 302
-    assert response.url.startswith(reverse("login"))
-
-
-@pytest.mark.django_db
-def test_forced_password_change(member, client_for):
-    user = member(Role.KITCHEN_STAFF)
-    user.must_change_password = True
-    user.save()
-    client = client_for(user)
-    for url in ("/", "/receiving/", "/trace/"):
-        response = client.get(url)
-        assert response.status_code == 302
-        assert response.url == reverse("password_change")
-    assert client.get(reverse("password_change")).status_code == 200
-    new = "Muoi-hai-ky-tu-dai-9"
-    client.post(
-        reverse("password_change"),
-        {"old_password": PASSWORD, "new_password1": new, "new_password2": new},
-    )
-    user.refresh_from_db()
-    assert not user.must_change_password
-    assert client.get("/").status_code == 200
-
-
-@pytest.mark.django_db
-def test_forced_change_lets_the_user_log_out(member, client_for):
-    user = member(Role.KITCHEN_STAFF)
-    user.must_change_password = True
-    user.save()
-    client = client_for(user)
-    assert client.post(reverse("logout")).status_code == 302
-    assert "_auth_user_id" not in client.session
-
-
-@pytest.mark.django_db
-def test_readonly_role_can_change_own_password(member, client_for):
-    user = member(Role.AUTHORITY_READONLY)
-    new = "Muoi-hai-ky-tu-dai-9"
-    response = client_for(user).post(
-        reverse("password_change"),
-        {"old_password": PASSWORD, "new_password1": new, "new_password2": new},
-    )
-    assert response.status_code == 302

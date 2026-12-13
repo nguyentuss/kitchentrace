@@ -2,24 +2,28 @@ import pytest
 from django.test import override_settings
 from django.urls import reverse
 
-from kitchentrace.core.enums import Role
-
 
 def _get(client, name):
     return client.get(reverse(name))
 
 
+POLICY = {
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+}
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize("name", ["login", "home"])
-def test_response_has_csp(name, member, client_for):
-    client = client_for(member(Role.ORG_ADMIN))
-    response = _get(client, name)
-    policy = response["Content-Security-Policy"]
-    assert "script-src 'self'" in policy
-    assert "unsafe-inline" not in policy
-    assert "unsafe-eval" not in policy
-    for part in ("default-src 'self'", "object-src 'none'", "frame-ancestors 'none'"):
-        assert part in policy
+def test_response_has_the_content_security_policy(name, staff, client_for):
+    response = _get(client_for(staff), name)
+    assert set(response["Content-Security-Policy"].split("; ")) == POLICY
 
 
 @pytest.mark.django_db

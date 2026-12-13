@@ -1,4 +1,4 @@
-"""Render each Mermaid block of the documents, to make sure that each one parses."""
+"""Render each Mermaid block of the documents, to make sure that each one parses and fits."""
 
 import re
 import subprocess
@@ -8,8 +8,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PUPPETEER = ROOT / "tools" / "puppeteer.json"
+RESEARCH = ROOT / "docs" / "research"
+MAX_WIDTH = 900
 OPEN = re.compile(r"^```mermaid\s*$")
 CLOSE = re.compile(r"^```\s*$")
+VIEW_BOX = re.compile(r'<svg\b[^>]*?\sviewBox="\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)')
 
 
 def mermaid_blocks(path: Path) -> list[tuple[int, str]]:
@@ -37,15 +40,28 @@ def mermaid_blocks(path: Path) -> list[tuple[int, str]]:
     return blocks
 
 
-def _documents() -> list[Path]:
-    return [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]
+def design_documents() -> list[Path]:
+    """README.md and each page of docs/ outside docs/research/. The diagram limits apply here."""
+    pages = sorted((ROOT / "docs").rglob("*.md"))
+    return [ROOT / "README.md", *(p for p in pages if not p.is_relative_to(RESEARCH))]
+
+
+def svg_width(svg: str) -> float:
+    """The natural width in pixels of a rendered diagram, from the viewBox of its root tag."""
+    match = VIEW_BOX.search(svg)
+    if match is None:
+        raise ValueError("The SVG has no viewBox.")
+    return float(match.group(1))
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Renders each block of README.md and docs/**/*.md to SVG in a temporary folder.
-    Runs `npx -y @mermaid-js/mermaid-cli -p tools/puppeteer.json -i <in> -o <out>`.
-    Prints the file and the line of each block that fails, and returns 1 for one or more failures."""
-    paths = [Path(a) for a in (argv if argv is not None else sys.argv[1:])] or _documents()
+    """Renders each Mermaid block and prints its width.
+    Returns 1 when a block does not render or is wider than MAX_WIDTH outside docs/research/."""
+    args = argv if argv is not None else sys.argv[1:]
+    paths = [Path(a).resolve() for a in args] or [
+        *design_documents(),
+        *sorted(RESEARCH.rglob("*.md")),
+    ]
     failures = 0
     total = 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -75,7 +91,14 @@ def main(argv: list[str] | None = None) -> int:
                     failures += 1
                     print(f"FAIL {path}:{line}")
                     print(result.stderr.strip())
-    print(f"{total - failures} of {total} diagrams rendered")
+                    continue
+                width = svg_width(out.read_text(encoding="utf-8"))
+                if width > MAX_WIDTH and not path.is_relative_to(RESEARCH):
+                    failures += 1
+                    print(f"FAIL {path}:{line} is {width:.0f} px wide, the limit is {MAX_WIDTH}")
+                else:
+                    print(f"ok {path}:{line} {width:.0f} px")
+    print(f"{total - failures} of {total} diagrams rendered and fit")
     return 1 if failures else 0
 
 

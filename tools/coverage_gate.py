@@ -1,8 +1,5 @@
-"""Apply one limit for lines and one limit for branches to a `coverage.json` report.
-
-Usage: python tools/coverage_gate.py --lines 90 --branches 80 [--report coverage.json]
-Exit code 0 means that both limits pass. Exit code 1 means that one limit fails.
-"""
+"""Applies a line limit and a branch limit to a `coverage.json` report.
+Exits with 1 when one limit fails."""
 
 import argparse
 import json

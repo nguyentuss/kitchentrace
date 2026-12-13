@@ -1,5 +1,4 @@
 import importlib
-import importlib.util
 import sys
 
 import pytest
@@ -50,17 +49,6 @@ def test_base_has_debug_off_and_no_secret():
 
     assert base.DEBUG is False
     assert not hasattr(base, "SECRET_KEY")
-
-
-def test_stdlib_trace_is_importable():
-    import trace
-
-    assert hasattr(trace, "Trace")
-
-
-@pytest.mark.parametrize("name", ["accounts", "operations", "incidents", "evidence", "config"])
-def test_no_top_level_app_package(name):
-    assert importlib.util.find_spec(name) is None
 
 
 def test_secret_key_fallbacks_are_read(monkeypatch):
