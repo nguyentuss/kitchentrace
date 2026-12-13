@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Truy vết ngược{% endblock %}{% block content %}
+<h1>Truy vết ngược: {{ object }}</h1>
+<p>Lúc phục vụ: {{ object.served_at|date:"d/m/Y H:i" }}. Điểm phục vụ: {{ object.location }}. Số suất: {{ object.headcount }}.</p>
+{% include "trace_sources.html" with backward=trace %}
+{% endblock %}

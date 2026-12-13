@@ -1,9 +1,0 @@
-{% extends "base.html" %}{% block title %}{% translate "Đăng nhập" %}{% endblock %}{% block mainclass %}class="narrow"{% endblock %}{% block content %}
-{% include "components/page_header.html" with eyebrow="KitchenTrace Respond" title=_("Đăng nhập") %}
-<form method="post">{% csrf_token %}
-<fieldset><legend>{% translate "Tài khoản ca làm việc" %}</legend>
-{% include "components/form_fields.html" %}
-</fieldset>
-<p><button class="btn-big" type="submit">{% translate "Đăng nhập" %}</button></p>
-</form>
-{% endblock %}

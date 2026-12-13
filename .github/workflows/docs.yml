@@ -4,17 +4,21 @@ on:
     branches: [main]
     paths:
       - "docs/**"
-      - "mkdocs.yml"
       - "README.md"
+      - "AGENTS.md"
+      - "mkdocs.yml"
+      - "kitchentrace/accounts/policy.py"
+      - "kitchentrace/kitchen/management/commands/export_diagrams.py"
+      - "kitchentrace/*/models.py"
+      - "tools/render_mermaid.py"
   pull_request:
     paths:
       - "docs/**"
       - "README.md"
+      - "AGENTS.md"
       - "mkdocs.yml"
-      - "kitchentrace/core/policy.py"
-      - "kitchentrace/core/management/commands/export_diagrams.py"
-      - "kitchentrace/incidents/workflow.py"
-      - "kitchentrace/lineage/provenance.py"
+      - "kitchentrace/accounts/policy.py"
+      - "kitchentrace/kitchen/management/commands/export_diagrams.py"
       - "kitchentrace/*/models.py"
       - "tools/render_mermaid.py"
 permissions:

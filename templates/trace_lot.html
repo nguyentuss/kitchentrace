@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% block title %}Truy vết xuôi{% endblock %}{% block content %}
+<h1>Truy vết xuôi: {{ object }}</h1>
+<p>Nhà cung cấp: {{ object.delivery.supplier }}. Nhận lúc {{ object.delivery.received_at|date:"d/m/Y H:i" }}. Trạng thái: {% if object.state == "HELD" %}đang giữ{% elif object.state == "DISCARDED" %}đã hủy{% else %}có thể dùng{% endif %}.</p>
+<p>Số mẻ nấu: {{ trace.batches|length }}. Số buổi phục vụ: {{ trace.servings|length }}. Tổng số suất: {{ trace.headcount }}.</p>
+<h2>Mẻ nấu</h2>
+<table>
+<thead><tr><th>Mẻ nấu</th><th>Lúc nấu</th><th>Buổi phục vụ</th></tr></thead>
+<tbody>
+{% for reach in trace.batches %}
+<tr><td>{{ reach.batch }}</td><td>{{ reach.batch.prepared_at|date:"d/m/Y H:i" }}</td><td>{% for serving in reach.servings %}<a href="{% url 'trace_serving' serving.pk %}">{{ serving }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>
+{% empty %}
+<tr><td colspan="3">Lô này chưa vào mẻ nấu nào.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+<h2>Buổi phục vụ</h2>
+<table>
+<thead><tr><th>Lúc phục vụ</th><th>Điểm phục vụ</th><th>Số suất</th></tr></thead>
+<tbody>
+{% for serving in trace.servings %}
+<tr><td>{{ serving.served_at|date:"d/m/Y H:i" }}</td><td>{{ serving.location }}</td><td>{{ serving.headcount }}</td></tr>
+{% empty %}
+<tr><td colspan="3">Chưa có buổi phục vụ.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

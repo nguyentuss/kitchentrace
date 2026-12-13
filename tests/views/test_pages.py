@@ -1,0 +1,212 @@
+from datetime import UTC, datetime
+from html.parser import HTMLParser
+
+import pytest
+from django.test import Client
+from django.urls import reverse
+from django.utils import timezone
+
+from kitchentrace.accounts.models import Role
+from kitchentrace.kitchen.models import Batch, Delivery, HoldOutcome, Incident, Lot, Serving
+from tests.factories import (
+    BatchFactory,
+    HoldFactory,
+    LocationFactory,
+    LotFactory,
+    ServingFactory,
+    SupplierFactory,
+    UserFactory,
+)
+from tests.views.routes import ROUTES, Route
+
+STAMP = "2026-06-10T08:00"
+
+
+def _offers(html, field, pk):
+    return f'name="{field}" value="{pk}"' in html
+
+
+def _post(client, name, data, *args):
+    return client.post(reverse(name, args=args), data)
+
+
+class _Page(HTMLParser):
+    def __init__(self, html):
+        super().__init__()
+        self.fields, self.label_for, self.tables, self.headers = [], set(), 0, 0
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag in ("input", "select", "textarea") and attrs.get("type") not in ("hidden", "submit"):
+            self.fields.append(attrs.get("id"))
+        elif tag == "label" and attrs.get("for"):
+            self.label_for.add(attrs["for"])
+        elif tag == "table":
+            self.tables += 1
+        elif tag == "th":
+            self.headers += 1
+
+
+@pytest.mark.parametrize(
+    "route",
+    [r for r in ROUTES if "GET" in r.methods and r.name not in ("logout",)],
+    ids=lambda r: r.name,
+)
+def test_each_field_has_a_vietnamese_label_and_each_table_has_headers(
+    client_for, world, route: Route
+):
+    args = [getattr(world, route.arg).pk] if route.arg else []
+    html = (
+        client_for(UserFactory(role=Role.MANAGER))
+        .get(reverse(route.name, args=args))
+        .content.decode()
+    )
+    page = _Page(html)
+    assert set(page.fields) <= page.label_for
+    assert "Select an option" not in html
+    assert page.tables == 0 or page.headers > 0
+
+
+def test_home_shows_only_the_links_of_the_role(client_for, staff, manager):
+    staff_page = client_for(staff).get(reverse("home")).content.decode()
+    assert reverse("incident_new") in staff_page
+    assert f'href="{reverse("incident_list")}"' not in staff_page
+    assert (
+        f'href="{reverse("incident_list")}"'
+        in client_for(manager).get(reverse("home")).content.decode()
+    )
+
+
+def test_lot_list_shows_states_and_trace_links_for_a_manager(client_for, staff, manager):
+    discarded = HoldFactory(outcome=HoldOutcome.DISCARDED, ended_by=staff, ended_at=timezone.now())
+    held, free = HoldFactory().lot, LotFactory()
+    html = client_for(manager).get(reverse("lot_list")).content.decode()
+    for text in ("Đang giữ", "Đã hủy", "Có thể dùng"):
+        assert text in html
+    for lot in (held, free, discarded.lot):
+        assert reverse("trace_lot", args=[lot.pk]) in html
+    assert "Truy vết" not in client_for(staff).get(reverse("lot_list")).content.decode()
+
+
+def test_batch_form_does_not_offer_a_held_lot(client_for, staff, world):
+    free = LotFactory()
+    html = client_for(staff).get(reverse("batch_new")).content.decode()
+    assert _offers(html, "lots", free.pk)
+    assert not _offers(html, "lots", world.lot.pk)
+
+
+def test_serving_form_does_not_offer_a_batch_with_a_held_lot(client_for, staff, world):
+    free = BatchFactory()
+    html = client_for(staff).get(reverse("serving_new")).content.decode()
+    assert _offers(html, "batches", free.pk)
+    assert not _offers(html, "batches", world.serving.batches.get().pk)
+
+
+def test_a_rule_error_shows_as_a_form_error(client_for, staff):
+    response = _post(
+        client_for(staff),
+        "delivery_new",
+        {
+            "supplier": SupplierFactory().pk,
+            "received_at": STAMP,
+            "lots-TOTAL_FORMS": 1,
+            "lots-INITIAL_FORMS": 0,
+        },
+    )
+    assert response.status_code == 200
+    assert "Cần ít nhất một lô hàng." in response.content.decode()
+    assert Delivery.objects.count() == 0
+
+
+def test_closing_with_an_active_hold_shows_the_error_on_the_incident(client_for, manager, world):
+    response = _post(client_for(manager), "incident_close", {"conclusion": "x"}, world.incident.pk)
+    assert response.status_code == 200
+    assert "Hãy kết thúc mọi lệnh giữ" in response.content.decode()
+    assert Incident.objects.get().closed_at is None
+
+
+def test_a_hold_that_ended_cannot_end_again(client_for, manager, world):
+    client = client_for(manager)
+    _post(client, "hold_end", {"outcome": "RELEASED"}, world.hold.pk)
+    response = _post(client, "hold_end", {"outcome": "DISCARDED"}, world.hold.pk)
+    assert "Lệnh giữ này đã kết thúc." in response.content.decode()
+
+
+@pytest.mark.parametrize(("total", "rows"), [(2, 3), ("hai", 1)])
+def test_add_row_button_shows_one_more_lot_row_and_saves_nothing(client_for, staff, total, rows):
+    data = {
+        "supplier": SupplierFactory().pk,
+        "received_at": STAMP,
+        "lots-TOTAL_FORMS": total,
+        "lots-INITIAL_FORMS": 0,
+        "add_row": "1",
+        "lots-0-product": "Gạo",
+    }
+    response = _post(client_for(staff), "delivery_new", data)
+    assert response.status_code == 200
+    assert response.content.decode().count("<legend>Lô ") == rows
+    assert Delivery.objects.count() == 0
+
+
+def test_time_shows_in_the_time_zone_of_the_configuration(client_for, manager):
+    serving = ServingFactory(served_at=datetime(2026, 6, 10, 4, 30, tzinfo=UTC))
+    html = client_for(manager).get(reverse("trace_serving", args=[serving.pk])).content.decode()
+    assert "10/06/2026 11:30" in html
+    assert "04:30" not in html
+
+
+def test_trace_page_of_a_lot_shows_batches_servings_and_headcount(client_for, manager, world):
+    html = client_for(manager).get(reverse("trace_lot", args=[world.lot.pk])).content.decode()
+    assert "Tổng số suất: 10" in html
+    assert reverse("trace_serving", args=[world.serving.pk]) in html
+
+
+def test_use_cases_run_through_the_pages_with_plain_posts(staff, manager):
+    cook, boss = Client(), Client()
+    cook.force_login(staff)
+    boss.force_login(manager)
+    supplier, location = SupplierFactory(), LocationFactory()
+    ServingFactory().delete()  # The id counter moves on, as it does between tests on PostgreSQL
+    delivery = {
+        "supplier": supplier.pk,
+        "received_at": STAMP,
+        "lots-TOTAL_FORMS": 3,
+        "lots-INITIAL_FORMS": 0,
+        "lots-0-product": "Gạo",
+        "lots-0-quantity": "5",
+        "lots-0-unit": "kg",
+        "lots-1-product": "Rau",
+        "lots-1-quantity": "2",
+        "lots-1-unit": "kg",
+    }
+    assert _post(cook, "delivery_new", delivery).url == reverse("delivery_list")
+    rice, greens = Lot.objects.filter(delivery__supplier=supplier).order_by("pk")
+    assert _post(
+        cook, "batch_new", {"dish": "Cơm", "prepared_at": STAMP, "lots": [rice.pk]}
+    ).url == reverse("batch_list")
+    batch = Batch.objects.get(dish="Cơm")
+    serving = {"location": location.pk, "served_at": STAMP, "headcount": 50, "batches": [batch.pk]}
+    assert _post(cook, "serving_new", serving).url == reverse("serving_list")
+    report = {
+        "title": "Đau bụng",
+        "description": "Ba người",
+        "serving": Serving.objects.get(location=location).pk,
+    }
+    incident = _post(cook, "incident_new", report)
+    assert incident.url == reverse("home")
+    pk = Incident.objects.get().pk
+
+    assert _post(boss, "hold_new", {"lot": rice.pk}, pk).url == reverse(
+        "incident_detail", args=[pk]
+    )
+    assert not _offers(cook.get(reverse("batch_new")).content.decode(), "lots", rice.pk)
+    assert not _offers(cook.get(reverse("serving_new")).content.decode(), "batches", batch.pk)
+    trace = boss.get(reverse("trace_lot", args=[rice.pk])).content.decode()
+    assert "Số mẻ nấu: 1. Số buổi phục vụ: 1. Tổng số suất: 50" in trace
+    assert _post(boss, "hold_end", {"outcome": "DISCARDED"}, rice.holds.get().pk).status_code == 302
+    assert _post(boss, "incident_close", {"conclusion": "Do gạo"}, pk).status_code == 302
+    assert "Đã đóng" in boss.get(reverse("incident_list")).content.decode()
+    assert "Đã hủy" in boss.get(reverse("lot_list")).content.decode()
+    assert cook.get(reverse("incident_list")).status_code == 403
+    assert greens.holds.count() == 0

@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Mẻ nấu{% endblock %}{% block content %}
+<h1>Mẻ nấu</h1>
+<p><a class="btn" href="{% url 'batch_new' %}">Ghi nhận mẻ nấu</a></p>
+<table>
+<thead><tr><th>Lúc nấu</th><th>Món</th><th>Lô hàng</th></tr></thead>
+<tbody>
+{% for batch in object_list %}
+<tr><td>{{ batch.prepared_at|date:"d/m/Y H:i" }}</td><td>{{ batch.dish }}</td><td>{% for lot in batch.lots.all %}{{ lot }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>
+{% empty %}
+<tr><td colspan="3">Chưa có mẻ nấu.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

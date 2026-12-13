@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Nhận hàng{% endblock %}{% block content %}
+<h1>Nhận hàng</h1>
+<p><a class="btn" href="{% url 'delivery_new' %}">Ghi nhận lần nhận hàng</a></p>
+<table>
+<thead><tr><th>Lúc nhận</th><th>Nhà cung cấp</th><th>Số hóa đơn</th><th>Số lô</th></tr></thead>
+<tbody>
+{% for delivery in object_list %}
+<tr><td>{{ delivery.received_at|date:"d/m/Y H:i" }}</td><td>{{ delivery.supplier }}</td><td>{{ delivery.invoice_ref }}</td><td>{{ delivery.lot_count }}</td></tr>
+{% empty %}
+<tr><td colspan="4">Chưa có lần nhận hàng.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

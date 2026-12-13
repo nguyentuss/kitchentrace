@@ -13,7 +13,7 @@ def test_healthz_is_200_for_any_host(client):
 
 
 def test_healthz_is_503_without_database(client):
-    with mock.patch("kitchentrace.core.middleware.connection") as connection:
+    with mock.patch("kitchentrace.web.middleware.connection") as connection:
         connection.cursor.side_effect = OperationalError("down")
         response = client.get("/healthz")
     assert response.status_code == 503

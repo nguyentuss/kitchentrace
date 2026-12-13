@@ -1,51 +1,33 @@
-"""One factory for each model. A child object takes its organization from its parent."""
+"""One factory for each table that the tests build rows for."""
 
 from decimal import Decimal
 
 import factory
-from django.contrib.auth import get_user_model
+from django.utils import timezone
 from factory.django import DjangoModelFactory
 
-from kitchentrace.accounts.models import Membership, Organization
-from kitchentrace.core.enums import Audience, EvidenceKind, IncidentState, Role
-from kitchentrace.evidence.models import EvidenceItem
-from kitchentrace.incidents.models import HoldAction, Incident, Notification
-from kitchentrace.operations.models import (
-    BatchLotUse,
+from kitchentrace.accounts.models import Role, User
+from kitchentrace.kitchen.models import (
+    Batch,
     Delivery,
-    DeliveryLine,
+    Hold,
+    Incident,
+    Location,
     Lot,
-    Meal,
-    MealBatch,
-    PreparationBatch,
-    Product,
-    RetainedSample,
-    ServingLocation,
-    ServingSession,
-    SessionMeal,
+    Serving,
     Supplier,
 )
 
 PASSWORD = "TestPass123!"
 
 
-def same_org(path):
-    return factory.SelfAttribute(path)
-
-
-class OrganizationFactory(DjangoModelFactory):
-    class Meta:
-        model = Organization
-
-    name = factory.Sequence(lambda n: f"Org {n}")
-
-
 class UserFactory(DjangoModelFactory):
     class Meta:
-        model = get_user_model()
+        model = User
         skip_postgeneration_save = True
 
     username = factory.Sequence(lambda n: f"user_{n}")
+    role = Role.STAFF
 
     @factory.post_generation
     def password(self, create, extracted, **kwargs):
@@ -54,158 +36,83 @@ class UserFactory(DjangoModelFactory):
             self.save()
 
 
-class MembershipFactory(DjangoModelFactory):
-    class Meta:
-        model = Membership
-
-    user = factory.SubFactory(UserFactory)
-    org = factory.SubFactory(OrganizationFactory)
-    role = Role.KITCHEN_STAFF
-
-
 class SupplierFactory(DjangoModelFactory):
     class Meta:
         model = Supplier
 
-    org = factory.SubFactory(OrganizationFactory)
-    canonical_name = factory.Sequence(lambda n: f"NCC {n}")
+    name = factory.Sequence(lambda n: f"NCC {n}")
 
 
-class ProductFactory(DjangoModelFactory):
+class LocationFactory(DjangoModelFactory):
     class Meta:
-        model = Product
+        model = Location
 
-    org = factory.SubFactory(OrganizationFactory)
-    name = factory.Sequence(lambda n: f"Món hàng {n}")
-
-
-class LotFactory(DjangoModelFactory):
-    class Meta:
-        model = Lot
-
-    org = factory.SubFactory(OrganizationFactory)
-    supplier = factory.SubFactory(SupplierFactory, org=same_org("..org"))
-    product = factory.SubFactory(ProductFactory, org=same_org("..org"))
-    external_code = factory.Sequence(lambda n: f"EXT-{n:04d}")
+    name = factory.Sequence(lambda n: f"Điểm {n}")
 
 
 class DeliveryFactory(DjangoModelFactory):
     class Meta:
         model = Delivery
 
-    org = factory.SubFactory(OrganizationFactory)
-    supplier = factory.SubFactory(SupplierFactory, org=same_org("..org"))
-    invoice_ref = factory.Sequence(lambda n: f"HD-{n:04d}")
+    supplier = factory.SubFactory(SupplierFactory)
+    received_at = factory.LazyFunction(timezone.now)
+    recorded_by = factory.SubFactory(UserFactory)
 
 
-class DeliveryLineFactory(DjangoModelFactory):
+class LotFactory(DjangoModelFactory):
     class Meta:
-        model = DeliveryLine
+        model = Lot
 
     delivery = factory.SubFactory(DeliveryFactory)
-    product = factory.SubFactory(ProductFactory, org=same_org("..delivery.org"))
-    lot = factory.SubFactory(LotFactory, org=same_org("..delivery.org"))
-    qty_received = Decimal("10")
+    product = factory.Sequence(lambda n: f"Hàng {n}")
+    quantity = Decimal("10")
+    unit = "kg"
 
 
 class BatchFactory(DjangoModelFactory):
     class Meta:
-        model = PreparationBatch
+        model = Batch
+        skip_postgeneration_save = True
 
-    org = factory.SubFactory(OrganizationFactory)
     dish = factory.Sequence(lambda n: f"Món {n}")
+    prepared_at = factory.LazyFunction(timezone.now)
+    recorded_by = factory.SubFactory(UserFactory)
+
+    @factory.post_generation
+    def lots(self, create, extracted, **kwargs):
+        self.lots.set(extracted or [LotFactory()])
 
 
-class BatchLotUseFactory(DjangoModelFactory):
+class ServingFactory(DjangoModelFactory):
     class Meta:
-        model = BatchLotUse
+        model = Serving
+        skip_postgeneration_save = True
 
-    batch = factory.SubFactory(BatchFactory)
-    lot = factory.SubFactory(LotFactory, org=same_org("..batch.org"))
+    location = factory.SubFactory(LocationFactory)
+    served_at = factory.LazyFunction(timezone.now)
+    headcount = 10
+    recorded_by = factory.SubFactory(UserFactory)
 
-
-class MealFactory(DjangoModelFactory):
-    class Meta:
-        model = Meal
-
-    org = factory.SubFactory(OrganizationFactory)
-    name = factory.Sequence(lambda n: f"Bữa {n}")
-
-
-class MealBatchFactory(DjangoModelFactory):
-    class Meta:
-        model = MealBatch
-
-    meal = factory.SubFactory(MealFactory)
-    batch = factory.SubFactory(BatchFactory, org=same_org("..meal.org"))
-
-
-class LocationFactory(DjangoModelFactory):
-    class Meta:
-        model = ServingLocation
-
-    org = factory.SubFactory(OrganizationFactory)
-    name = factory.Sequence(lambda n: f"Điểm {n}")
-
-
-class SessionFactory(DjangoModelFactory):
-    class Meta:
-        model = ServingSession
-
-    org = factory.SubFactory(OrganizationFactory)
-    location = factory.SubFactory(LocationFactory, org=same_org("..org"))
-
-
-class SessionMealFactory(DjangoModelFactory):
-    class Meta:
-        model = SessionMeal
-
-    session = factory.SubFactory(SessionFactory)
-    meal = factory.SubFactory(MealFactory, org=same_org("..session.org"))
-
-
-class SampleFactory(DjangoModelFactory):
-    class Meta:
-        model = RetainedSample
-
-    org = factory.SubFactory(OrganizationFactory)
-    meal = factory.SubFactory(MealFactory, org=same_org("..org"))
+    @factory.post_generation
+    def batches(self, create, extracted, **kwargs):
+        self.batches.set(extracted or [BatchFactory()])
 
 
 class IncidentFactory(DjangoModelFactory):
     class Meta:
         model = Incident
 
-    org = factory.SubFactory(OrganizationFactory)
     title = factory.Sequence(lambda n: f"Sự cố {n}")
-    state = IncidentState.REPORTED
+    description = "Mô tả"
+    reported_by = factory.SubFactory(UserFactory)
+    reported_at = factory.LazyFunction(timezone.now)
 
 
 class HoldFactory(DjangoModelFactory):
     class Meta:
-        model = HoldAction
+        model = Hold
 
-    org = factory.SubFactory(OrganizationFactory)
-    incident = factory.SubFactory(IncidentFactory, org=same_org("..org"))
-    scope_lot = factory.SubFactory(LotFactory, org=same_org("..org"))
-
-
-class NotificationFactory(DjangoModelFactory):
-    class Meta:
-        model = Notification
-
-    org = factory.SubFactory(OrganizationFactory)
-    incident = factory.SubFactory(IncidentFactory, org=same_org("..org"))
-    audience = Audience.INTERNAL
-    subject = "Thông báo"
-    body = "Nội dung"
-    state_at_send = IncidentState.REPORTED
-
-
-class EvidenceFactory(DjangoModelFactory):
-    class Meta:
-        model = EvidenceItem
-
-    org = factory.SubFactory(OrganizationFactory)
-    kind = EvidenceKind.NOTE
-    note = "Ghi chú"
+    incident = factory.SubFactory(IncidentFactory)
+    lot = factory.SubFactory(LotFactory)
+    placed_by = factory.SubFactory(UserFactory)
+    placed_at = factory.LazyFunction(timezone.now)

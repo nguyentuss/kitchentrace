@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Lô hàng{% endblock %}{% block content %}
+<h1>Lô hàng</h1>
+<table>
+<thead><tr><th>Lô</th><th>Nhà cung cấp</th><th>Số lượng</th><th>Trạng thái</th>{% if can.INVESTIGATE %}<th>Truy vết</th>{% endif %}</tr></thead>
+<tbody>
+{% for lot in object_list %}
+<tr><td>{{ lot }}</td><td>{{ lot.delivery.supplier }}</td><td>{{ lot.quantity }} {{ lot.unit }}</td>
+<td><span class="state {{ lot.state|lower }}">{% if lot.state == "HELD" %}Đang giữ{% elif lot.state == "DISCARDED" %}Đã hủy{% else %}Có thể dùng{% endif %}</span></td>
+{% if can.INVESTIGATE %}<td><a href="{% url 'trace_lot' lot.pk %}">Truy vết xuôi</a></td>{% endif %}</tr>
+{% empty %}
+<tr><td colspan="5">Chưa có lô hàng.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

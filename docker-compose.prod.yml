@@ -1,4 +1,5 @@
-# Production stack. Set each variable in `.env`. A TLS proxy is outside this file.
+# Production stack. Set each variable in `.env`.
+# The host publishes port 8000 on 127.0.0.1 only, so the TLS proxy runs on the same host.
 x-app: &app
   build: .
   image: ${KT_IMAGE:-kitchentrace:local}
@@ -6,7 +7,6 @@ x-app: &app
   environment:
     DJANGO_SETTINGS_MODULE: kitchentrace.settings.prod
     DATABASE_URL: postgres://${POSTGRES_USER:-kitchentrace}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-kitchentrace}
-    KT_PRIVATE_MEDIA_ROOT: /var/lib/kitchentrace/media
 
 services:
   db:
@@ -29,18 +29,10 @@ services:
     restart: "no"
   web:
     <<: *app
-    ports: ["8000:8000"]
-    volumes: ["media:/var/lib/kitchentrace/media"]
-    depends_on:
-      migrate: {condition: service_completed_successfully}
-    restart: unless-stopped
-  scheduler:
-    <<: *app
-    command: sh -c "while true; do python manage.py escalate_overdue_holds; sleep 300; done"
+    ports: ["127.0.0.1:8000:8000"]
     depends_on:
       migrate: {condition: service_completed_successfully}
     restart: unless-stopped
 
 volumes:
   db-data:
-  media:

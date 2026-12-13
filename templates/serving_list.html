@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Buổi phục vụ{% endblock %}{% block content %}
+<h1>Buổi phục vụ</h1>
+<p><a class="btn" href="{% url 'serving_new' %}">Ghi nhận buổi phục vụ</a></p>
+<table>
+<thead><tr><th>Lúc phục vụ</th><th>Điểm phục vụ</th><th>Số suất</th><th>Mẻ nấu</th>{% if can.INVESTIGATE %}<th>Truy vết</th>{% endif %}</tr></thead>
+<tbody>
+{% for serving in object_list %}
+<tr><td>{{ serving.served_at|date:"d/m/Y H:i" }}</td><td>{{ serving.location }}</td><td>{{ serving.headcount }}</td><td>{% for batch in serving.batches.all %}{{ batch }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>{% if can.INVESTIGATE %}<td><a href="{% url 'trace_serving' serving.pk %}">Truy vết ngược</a></td>{% endif %}</tr>
+{% empty %}
+<tr><td colspan="5">Chưa có buổi phục vụ.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

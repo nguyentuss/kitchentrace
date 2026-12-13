@@ -1,8 +1,17 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.models import Group
 
-from kitchentrace.accounts.models import Membership, Organization, User
+from kitchentrace.accounts.models import User
 
-admin.site.register(User, UserAdmin)
-admin.site.register(Organization)
-admin.site.register(Membership)
+# The role decides each access, so the site shows no group.
+admin.site.unregister(Group)
+
+
+@admin.register(User)
+class RoleUserAdmin(UserAdmin):
+    fieldsets = (*(UserAdmin.fieldsets or ()), ("Vai trò", {"fields": ("role",)}))
+    add_fieldsets = (*UserAdmin.add_fieldsets, ("Vai trò", {"fields": ("role",)}))
+    readonly_fields = ("is_staff", "is_superuser", "last_login", "date_joined")
+    list_display = ("username", "role", "is_active", "last_login")
+    list_filter = ("role", "is_active")

@@ -1,4 +1,5 @@
-{% extends "base.html" %}{% block title %}{% translate "Không có quyền" %}{% endblock %}{% block mainclass %}class="narrow"{% endblock %}{% block content %}
-{% include "components/page_header.html" with eyebrow="403" title=_("Không có quyền") %}
-<div class="empty"><p>{% blocktranslate with role=role trimmed %}Vai trò <strong>{{ role }}</strong> không được phép làm việc này.{% endblocktranslate %}{% if missing %} {% blocktranslate with missing=missing trimmed %}Thiếu quyền <code>{{ missing }}</code>.{% endblocktranslate %}{% endif %}</p><p class="help">{% translate "Nếu bạn cần quyền này, liên hệ quản trị tổ chức." %}</p><p><a class="btn" href="{% url 'home' %}">{% translate "Về tổng quan" %}</a></p></div>
+{% extends "base.html" %}{% block title %}Không có quyền{% endblock %}{% block content %}
+<h1>Không có quyền</h1>
+<p>Vai trò của bạn không mở trang này.</p>
+<p><a href="{% url 'home' %}">Về trang chủ</a></p>
 {% endblock %}

@@ -1,6 +1,16 @@
-{% extends "base.html" %}{% block title %}{% translate "Tổng quan — KitchenTrace" %}{% endblock %}{% block content %}
-{% include "components/page_header.html" with eyebrow=_("Tổng quan vận hành") title=_("Hôm nay bếp thế nào?") %}
-{% if not authed %}
-<div class="empty"><p><strong>{% translate "Đăng nhập để làm việc với ca của bạn." %}</strong></p><p class="help">{% translate "Tiếp nhận → chế biến → buổi ăn → sự cố → truy vết → giữ hàng → hồ sơ." %}</p><p><a class="btn-big" href="{% url 'login' %}">{% translate "Đăng nhập" %}</a></p></div>
-{% else %}{% block variant %}{% endblock %}{% endif %}
+{% extends "base.html" %}{% block content %}
+<h1>Xin chào, {{ user.username }}</h1>
+<p>Vai trò: {{ user.get_role_display }}.</p>
+<ul class="links">
+{% if can.RECORD %}
+<li><a href="{% url 'delivery_list' %}">Nhận hàng</a></li>
+<li><a href="{% url 'batch_list' %}">Mẻ nấu</a></li>
+<li><a href="{% url 'serving_list' %}">Buổi phục vụ</a></li>
+<li><a href="{% url 'lot_list' %}">Lô hàng</a></li>
+<li><a href="{% url 'incident_new' %}">Báo sự cố</a></li>
+{% endif %}
+{% if can.INVESTIGATE %}
+<li><a href="{% url 'incident_list' %}">Sự cố</a></li>
+{% endif %}
+</ul>
 {% endblock %}

@@ -17,40 +17,13 @@ markdown_extensions:
           format: !!python/name:pymdownx.superfences.fence_code_format
 nav:
   - Home: index.md
-  - Product:
-      - Overview: product/overview.md
-      - Actors and use cases: product/actors-and-use-cases.md
-      - User journeys: product/user-journeys.md
-      - Requirements: product/requirements.md
-  - Architecture:
-      - Overview: architecture/overview.md
-      - Domain model: architecture/domain-model.md
-      - Lineage: architecture/lineage.md
-      - Workflows: architecture/workflows.md
-      - Deployment: architecture/deployment.md
-  - Security:
-      - Authentication and roles: security/auth-and-roles.md
-      - Threat model: security/threat-model.md
-  - Development:
-      - Local setup: dev/setup.md
-      - Testing: dev/testing.md
-      - CI and release: dev/ci-cd.md
-  - Operations:
-      - Deploy: ops/deploy.md
-      - Runbook: ops/runbook.md
-  - Design:
-      - User interface: design/ui.md
-  - Decisions:
-      - 0001 Server pages: adr/0001-server-pages-django-htmx.md
-      - 0002 Layered package: adr/0002-layered-package.md
-      - 0003 User and membership: adr/0003-custom-user-one-membership.md
-      - 0004 Databases: adr/0004-postgresql-production-sqlite-local.md
-      - 0005 Provenance states: adr/0005-provenance-states-and-gaps.md
-      - 0006 Audit hash chain: adr/0006-audit-log-hash-chain.md
-      - 0007 Evidence storage: adr/0007-private-evidence-storage.md
-      - 0008 Simulated notifications: adr/0008-simulated-notifications.md
+  - Use cases: use-cases.md
+  - Design: design.md
+  - Data model: generated/erd.md
+  - Flows: flows.md
+  - Security: security.md
+  - Permissions: generated/permission-matrix.md
+  - Development: development.md
+  - Decisions: decisions.md
 not_in_nav: |
-  /plan/
   /research/
-  /architecture/generated/
-  /security/generated/

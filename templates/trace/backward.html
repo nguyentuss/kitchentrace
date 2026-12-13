@@ -1,8 +1,0 @@
-{% extends "base.html" %}{% block title %}{% translate "Truy ngược" %}{% endblock %}{% block content %}
-{% if session %}{% blocktranslate trimmed asvar title_text %}Buổi {{ session }} ăn món từ đâu?{% endblocktranslate %}{% elif meal %}{% blocktranslate with name=meal.name trimmed asvar title_text %}Món {{ name }} nấu từ lô nào?{% endblocktranslate %}{% else %}{% translate "Truy ngược" as title_text %}{% endif %}
-{% include "components/page_header.html" with eyebrow=_("Truy ngược · backward trace") title=title_text %}
-<p class="statusline">{% translate "Đi từ bàn ăn ngược về lô hàng và nhà cung cấp. Mắt xích đứt hiện rõ, không bị bỏ qua." %}</p>
-<section class="block" aria-label="{% translate "Chuỗi liên kết ngược" %}">
-{% include "trace/_lineage.html" with hops=hops %}
-</section>
-{% endblock %}

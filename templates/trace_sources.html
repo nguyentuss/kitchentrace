@@ -1,0 +1,18 @@
+<h2>Mẻ nấu và lô hàng</h2>
+<table>
+<thead><tr><th>Mẻ nấu</th><th>Lô hàng</th></tr></thead>
+<tbody>
+{% for source in backward.batches %}
+<tr><td>{{ source.batch }}</td><td>{% for lot in source.lots %}{% if can.INVESTIGATE %}<a href="{% url 'trace_lot' lot.pk %}">{{ lot }}</a>{% else %}{{ lot }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+<h2>Lô hàng và nhà cung cấp</h2>
+<table>
+<thead><tr><th>Lô</th><th>Nhà cung cấp</th><th>Nhận lúc</th></tr></thead>
+<tbody>
+{% for lot in backward.lots %}
+<tr><td>{{ lot }}</td><td>{{ lot.delivery.supplier }}</td><td>{{ lot.delivery.received_at|date:"d/m/Y H:i" }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
