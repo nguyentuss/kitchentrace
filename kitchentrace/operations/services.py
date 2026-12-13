@@ -384,6 +384,10 @@ class SampleService(TenantService):
     def link_sample(
         self, sample: RetainedSample, *, batch: PreparationBatch, session: ServingSession
     ) -> RetainedSample:
+        if not sample.meal.batches.filter(pk=batch.pk).exists():
+            raise DomainError("Mẻ chế biến không thuộc món ăn của mẫu lưu.")
+        if not sample.meal.sessions.filter(pk=session.pk).exists():
+            raise DomainError("Buổi ăn không phục vụ món ăn của mẫu lưu.")
         old = f"mẻ cũ: {sample.batch_id or 'chưa có'}; buổi cũ: {sample.session_id or 'chưa có'}"
         ProvenanceMachine.change(
             sample,

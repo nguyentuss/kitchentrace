@@ -294,11 +294,16 @@ class SampleLinkForm(TenantFormMixin, forms.Form):
     batch = forms.ModelChoiceField(PreparationBatch.objects.all(), label=_("Mẻ chế biến"))
     session = forms.ModelChoiceField(ServingSession.objects.all(), label=_("Buổi ăn"))
 
-    def __init__(self, *args: Any, org: Organization, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, org: Organization, meal: Meal, **kwargs: Any) -> None:
         super().__init__(*args, org=org, **kwargs)
-        self.fields["batch"].queryset = self.fields["batch"].queryset.order_by("-started_at")
+        self.fields["batch"].queryset = (
+            self.fields["batch"].queryset.filter(meals=meal).order_by("-started_at")
+        )
         self.fields["session"].queryset = (
-            self.fields["session"].queryset.select_related("location").order_by("-date")
+            self.fields["session"]
+            .queryset.filter(meals=meal)
+            .select_related("location")
+            .order_by("-date")
         )
 
 
