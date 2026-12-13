@@ -31,6 +31,8 @@ def record(org, member):
 def test_record_session_sets_mismatch(record):
     assert not record(1062, 1100).headcount_mismatch
     assert record(900, 1100).headcount_mismatch
+    assert record(0, 120).headcount_mismatch
+    assert not record(120, 0).headcount_mismatch
 
 
 @pytest.mark.django_db
