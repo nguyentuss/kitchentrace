@@ -350,7 +350,6 @@ class SessionService(TenantService):
         old = f"số suất cũ: {session.headcount}; danh sách cũ: {session.roster_count}"
         session.headcount = headcount
         session.roster_count = roster_count
-        session.headcount_mismatch = False  # save() sets the flag only if both numbers are set
         session.notes = f"{session.notes}\nĐiều chỉnh sĩ số: {note}".strip()
         session.save()
         self.audit.record("session.correct_counts", session, detail=f"{old}; ghi chú: {note}")
