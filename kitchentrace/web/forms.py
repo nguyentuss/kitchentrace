@@ -97,10 +97,11 @@ class DeliveryForm(forms.Form):
 
     def __init__(self, data: Any = None, *args: Any, **kwargs: Any) -> None:
         super().__init__(data, *args, **kwargs)
-        _hint_if_empty(
-            self.fields["supplier"],  # type: ignore[arg-type]
-            "Chưa có nhà cung cấp. Quản trị viên cần tạo trước trong trang Quản trị.",
-        )
+        if not self.is_bound:
+            _hint_if_empty(
+                self.fields["supplier"],  # type: ignore[arg-type]
+                "Chưa có nhà cung cấp. Quản trị viên cần tạo trước trong trang Quản trị.",
+            )
         adding = data is not None and "add_row" in data
         removing = data is not None and "remove_row" in data
         self.editing = adding or removing
@@ -136,10 +137,11 @@ class BatchForm(forms.Form):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        _hint_if_empty(
-            self.fields["lots"],  # type: ignore[arg-type]
-            "Chưa có lô hàng khả dụng. Hãy ghi nhận lần nhận hàng trước.",
-        )
+        if not self.is_bound:
+            _hint_if_empty(
+                self.fields["lots"],  # type: ignore[arg-type]
+                "Chưa có lô hàng khả dụng. Hãy ghi nhận lần nhận hàng trước.",
+            )
 
 
 class ServingForm(forms.Form):
@@ -156,14 +158,15 @@ class ServingForm(forms.Form):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        _hint_if_empty(
-            self.fields["location"],  # type: ignore[arg-type]
-            "Chưa có điểm phục vụ. Quản trị viên cần tạo trước trong trang Quản trị.",
-        )
-        _hint_if_empty(
-            self.fields["batches"],  # type: ignore[arg-type]
-            "Chưa có mẻ nấu khả dụng. Hãy ghi nhận mẻ nấu trước.",
-        )
+        if not self.is_bound:
+            _hint_if_empty(
+                self.fields["location"],  # type: ignore[arg-type]
+                "Chưa có điểm phục vụ. Quản trị viên cần tạo trước trong trang Quản trị.",
+            )
+            _hint_if_empty(
+                self.fields["batches"],  # type: ignore[arg-type]
+                "Chưa có mẻ nấu khả dụng. Hãy ghi nhận mẻ nấu trước.",
+            )
 
 
 class IncidentForm(forms.Form):

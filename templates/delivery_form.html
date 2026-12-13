@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}{{ title }}{% endblock %}{% block content %}
 <h1>{{ title }}</h1>
-<form method="post">{% csrf_token %}
+<form method="post">{% csrf_token %}<button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">{{ submit }}</button>
 {{ form.as_div }}
 <h2>Lô hàng</h2>
 {{ form.rows.management_form }}
