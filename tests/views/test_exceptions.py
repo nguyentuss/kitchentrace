@@ -8,9 +8,11 @@ from tests.factories import (
     DeliveryFactory,
     DeliveryLineFactory,
     LotFactory,
+    MealBatchFactory,
     MealFactory,
     SampleFactory,
     SessionFactory,
+    SessionMealFactory,
 )
 
 
@@ -22,8 +24,16 @@ def store_client(org, member, client_for):
 @pytest.mark.django_db
 def test_illegal_change_is_a_form_error(org, store_client):
     sample = SampleFactory(org=org, provenance=Provenance.UNCERTAIN)
-    batch, session = BatchFactory(org=org), SessionFactory(org=org)
+    batch = MealBatchFactory(meal=sample.meal).batch
+    session = SessionMealFactory(session=SessionFactory(org=org), meal=sample.meal).session
+    other_batch, other_session = BatchFactory(org=org), SessionFactory(org=org)
     url = reverse("exception_sample_link", kwargs={"pk": sample.pk})
+    form = store_client.get(url).context["form"]
+    assert list(form.fields["batch"].queryset) == [batch]
+    assert list(form.fields["session"].queryset) == [session]
+    refused = store_client.post(url, {"batch": other_batch.pk, "session": other_session.pk})
+    assert refused.status_code == 200
+    assert refused.context["form"].errors["batch"]
     data = {"batch": batch.pk, "session": session.pk}
     assert store_client.post(url, data).status_code == 302
     response = store_client.post(url, data)

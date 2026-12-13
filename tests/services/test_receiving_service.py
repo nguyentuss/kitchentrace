@@ -5,7 +5,7 @@ import time_machine
 from django.db import IntegrityError
 from django.utils import timezone
 
-from kitchentrace.core.enums import DeliveryState, Role
+from kitchentrace.core.enums import DeliveryState, LotStatus, Role
 from kitchentrace.evidence.models import AuditEntry
 from kitchentrace.operations.models import Delivery, DeliveryLine, Lot
 from kitchentrace.operations.services import DeliveryLineInput, ReceivingService
@@ -70,6 +70,32 @@ def test_line_without_lot_code_gets_proxy_code(service, supplier):
     assert lots["Rau"].external_code is None
     assert lots["Gạo"].external_code == "NCC-77"
     assert lots["Gạo"].proxy_code is None
+
+
+@pytest.mark.django_db
+def test_repeated_supplier_lot_code_reuses_one_lot(service, supplier, org):
+    morning = service.record_delivery(
+        supplier=supplier,
+        invoice_ref="HD-SANG",
+        lines=[DeliveryLineInput("Thịt heo", Decimal(20), lot_code="NCC-01")],
+    )
+    afternoon = service.record_delivery(
+        supplier=supplier,
+        invoice_ref="HD-CHIEU",
+        lines=[DeliveryLineInput("Thịt heo", Decimal(15), lot_code="NCC-01")],
+    )
+    lot = Lot.objects.get(org=org)
+    assert morning.lines.get().lot == lot
+    assert afternoon.lines.get().lot == lot
+    duplicate = service.record_delivery(
+        supplier=supplier,
+        invoice_ref="HD-TRUNG",
+        lines=[DeliveryLineInput("Thịt heo", Decimal(20), lot_code="NCC-01")],
+    )
+    assert duplicate.state == DeliveryState.DUPLICATE_FLAGGED
+    service.merge_duplicate(duplicate, note="Ghi trùng phiếu sáng")
+    lot.refresh_from_db()
+    assert lot.status == LotStatus.AVAILABLE
 
 
 @pytest.mark.django_db

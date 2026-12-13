@@ -248,10 +248,9 @@ class ServingSession(TenantModel):
     meals = models.ManyToManyField(Meal, through="SessionMeal", related_name="sessions")
 
     def save(self, *a: Any, **kw: Any) -> None:
-        if self.roster_count and self.headcount:
-            self.headcount_mismatch = abs(self.headcount - self.roster_count) > max(
-                5, int(self.roster_count * 0.05)
-            )
+        self.headcount_mismatch = self.roster_count > 0 and abs(
+            self.headcount - self.roster_count
+        ) > max(5, int(self.roster_count * 0.05))
         super().save(*a, **kw)
 
     def __str__(self) -> str:
