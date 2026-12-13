@@ -122,7 +122,9 @@ def test_a_rule_error_shows_as_a_form_error(client_for, staff):
 def test_closing_with_an_active_hold_shows_the_error_on_the_incident(client_for, manager, world):
     response = _post(client_for(manager), "incident_close", {"conclusion": "x"}, world.incident.pk)
     assert response.status_code == 200
-    assert "Hãy kết thúc mọi lệnh giữ" in response.content.decode()
+    html = response.content.decode()
+    assert '<details class="panel" open>' in html
+    assert "Hãy kết thúc mọi lệnh giữ" in html
     assert Incident.objects.get().closed_at is None
 
 
@@ -158,7 +160,7 @@ def test_time_shows_in_the_time_zone_of_the_configuration(client_for, manager):
 
 def test_trace_page_of_a_lot_shows_batches_servings_and_headcount(client_for, manager, world):
     html = client_for(manager).get(reverse("trace_lot", args=[world.lot.pk])).content.decode()
-    assert "Tổng số suất: 10" in html
+    assert "Tổng số suất: <strong>10</strong>" in html
     assert reverse("trace_serving", args=[world.serving.pk]) in html
 
 
@@ -203,7 +205,9 @@ def test_use_cases_run_through_the_pages_with_plain_posts(staff, manager):
     assert not _offers(cook.get(reverse("batch_new")).content.decode(), "lots", rice.pk)
     assert not _offers(cook.get(reverse("serving_new")).content.decode(), "batches", batch.pk)
     trace = boss.get(reverse("trace_lot", args=[rice.pk])).content.decode()
-    assert "Số mẻ nấu: 1. Số buổi phục vụ: 1. Tổng số suất: 50" in trace
+    assert "Số mẻ nấu: <strong>1</strong>" in trace
+    assert "Số buổi phục vụ: <strong>1</strong>" in trace
+    assert "Tổng số suất: <strong>50</strong>" in trace
     assert _post(boss, "hold_end", {"outcome": "DISCARDED"}, rice.holds.get().pk).status_code == 302
     assert _post(boss, "incident_close", {"conclusion": "Do gạo"}, pk).status_code == 302
     assert "Đã đóng" in boss.get(reverse("incident_list")).content.decode()
@@ -253,7 +257,7 @@ def test_incident_detail_shows_total_exposed_headcount(client_for, manager, worl
         .get(reverse("incident_detail", args=[world.incident.pk]))
         .content.decode()
     )
-    assert "Tổng số suất: 35." in html
+    assert "Tổng số suất: <strong>35</strong>" in html
 
 
 def test_incident_detail_offers_inline_hold_only_for_available_backward_lots(

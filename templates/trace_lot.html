@@ -1,7 +1,11 @@
 {% extends "base.html" %}{% block title %}Truy vết xuôi{% endblock %}{% block content %}
 <h1>Truy vết xuôi: {{ object }}</h1>
 <p>Nhà cung cấp: {{ object.delivery.supplier }}. Nhận lúc {{ object.delivery.received_at|date:"d/m/Y H:i" }}. Trạng thái: {% if object.state == "HELD" %}đang giữ{% elif object.state == "DISCARDED" %}đã hủy{% else %}có thể dùng{% endif %}.</p>
-<p>Số mẻ nấu: {{ trace.batches|length }}. Số buổi phục vụ: {{ trace.servings|length }}. Tổng số suất: {{ trace.headcount }}.</p>
+<div class="stats">
+<div class="stat">Số mẻ nấu: <strong>{{ trace.batches|length }}</strong></div>
+<div class="stat">Số buổi phục vụ: <strong>{{ trace.servings|length }}</strong></div>
+<div class="stat">Tổng số suất: <strong>{{ trace.headcount }}</strong></div>
+</div>
 <h2>Mẻ nấu</h2>
 <table>
 <thead><tr><th>Mẻ nấu</th><th>Lúc nấu</th><th>Buổi phục vụ</th></tr></thead>
