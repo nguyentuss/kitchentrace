@@ -32,7 +32,7 @@
 </table>
 
 <h2>Buổi phục vụ đã nhận hàng từ lô bị giữ</h2>
-<p>Tổng số suất: {{ exposed_headcount }}.</p>
+<div class="stats"><div class="stat">Tổng số suất: <strong>{{ exposed_headcount }}</strong></div></div>
 <table>
 <thead><tr><th>Lúc phục vụ</th><th>Điểm phục vụ</th><th>Số suất</th></tr></thead>
 <tbody>
@@ -50,10 +50,12 @@
 {{ hold_form.as_div }}
 <p><button class="btn" type="submit">Giữ lô</button></p>
 </form>
-<h2>Đóng sự cố</h2>
+<details class="panel"{% if close_form.errors %} open{% endif %}>
+<summary>Đóng sự cố</summary>
 <form method="post" action="{% url 'incident_close' object.pk %}">{% csrf_token %}
 {{ close_form.as_div }}
 <p><button class="btn" type="submit">Đóng sự cố</button></p>
 </form>
+</details>
 {% endif %}
 {% endblock %}
