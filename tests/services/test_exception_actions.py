@@ -21,9 +21,11 @@ from tests.factories import (
     DeliveryFactory,
     DeliveryLineFactory,
     LotFactory,
+    MealBatchFactory,
     MealFactory,
     SampleFactory,
     SessionFactory,
+    SessionMealFactory,
 )
 
 
@@ -77,8 +79,14 @@ def test_set_lot_code_refuses_used_code(org, actor):
 @pytest.mark.django_db
 def test_link_sample_clears_exception(org, actor, queue):
     sample = SampleFactory(org=org, provenance=Provenance.UNCERTAIN)
-    batch, session = BatchFactory(org=org), SessionFactory(org=org)
-    SampleService(org=org, actor=actor).link_sample(sample, batch=batch, session=session)
+    batch = MealBatchFactory(meal=sample.meal).batch
+    session = SessionMealFactory(session=SessionFactory(org=org), meal=sample.meal).session
+    service = SampleService(org=org, actor=actor)
+    with pytest.raises(DomainError):
+        service.link_sample(sample, batch=BatchFactory(org=org), session=session)
+    with pytest.raises(DomainError):
+        service.link_sample(sample, batch=batch, session=SessionFactory(org=org))
+    service.link_sample(sample, batch=batch, session=session)
     sample.refresh_from_db()
     assert sample not in queue.unlinked_samples()
     assert sample.provenance == Provenance.CONFIRMED

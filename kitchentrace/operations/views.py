@@ -460,6 +460,9 @@ class SampleLinkView(ResolveView):
             (_("Buổi ăn hiện có"), sample.session or _("chưa có")),
         ]
 
+    def get_form_kwargs(self) -> dict[str, Any]:
+        return {**super().get_form_kwargs(), "meal": self.object.meal}
+
     def act(self, form: Any) -> None:
         self.service(SampleService).link_sample(
             self.object, batch=form.cleaned_data["batch"], session=form.cleaned_data["session"]
