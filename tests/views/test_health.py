@@ -1,7 +1,7 @@
 from unittest import mock
 
 import pytest
-from django.db import OperationalError
+from django.db import InterfaceError, OperationalError
 from django.test import override_settings
 
 
@@ -12,9 +12,10 @@ def test_healthz_is_200_for_any_host(client):
     assert response.content == b"ok"
 
 
-def test_healthz_is_503_without_database(client):
+@pytest.mark.parametrize("error", [OperationalError("down"), InterfaceError("closed")])
+def test_healthz_is_503_without_database(client, error):
     with mock.patch("kitchentrace.web.middleware.connection") as connection:
-        connection.cursor.side_effect = OperationalError("down")
+        connection.cursor.side_effect = error
         response = client.get("/healthz")
     assert response.status_code == 503
 

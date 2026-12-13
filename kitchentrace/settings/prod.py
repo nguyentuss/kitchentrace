@@ -21,7 +21,11 @@ ALLOWED_HOSTS = [h.strip() for h in _required("ALLOWED_HOSTS").split(",") if h.s
 SECRET_KEY_FALLBACKS = [
     k.strip() for k in os.environ.get("SECRET_KEY_FALLBACKS", "").split(",") if k.strip()
 ]
-DATABASES = {"default": dj_database_url.parse(_required("DATABASE_URL"), conn_max_age=600)}
+DATABASES = {
+    "default": dj_database_url.parse(
+        _required("DATABASE_URL"), conn_max_age=600, conn_health_checks=True
+    )
+}
 
 
 def _flag(name: str, default: str) -> bool:
