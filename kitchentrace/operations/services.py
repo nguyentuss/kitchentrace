@@ -69,13 +69,22 @@ class ReceivingService(TenantService):
             )
             lot = None
             if not line.rejected:
-                lot = Lot.objects.create(
-                    org=self.org,
-                    supplier=supplier,
-                    product=product,
-                    external_code=line.lot_code or None,
-                    proxy_code=None if line.lot_code else f"PROXY-{delivery.pk}-{number:02d}",
-                )
+                if line.lot_code:
+                    lot = (
+                        Lot.objects.for_org(self.org)
+                        .exclude(status=LotStatus.DISCARDED)
+                        .filter(supplier=supplier, product=product, external_code=line.lot_code)
+                        .order_by("pk")
+                        .first()
+                    )
+                if lot is None:
+                    lot = Lot.objects.create(
+                        org=self.org,
+                        supplier=supplier,
+                        product=product,
+                        external_code=line.lot_code or None,
+                        proxy_code=None if line.lot_code else f"PROXY-{delivery.pk}-{number:02d}",
+                    )
             DeliveryLine.objects.create(
                 delivery=delivery,
                 product=product,
@@ -206,7 +215,18 @@ class ReceivingService(TenantService):
     @transaction.atomic
     def merge_duplicate(self, delivery: Delivery, *, note: str) -> Delivery:
         """The delivery is a copy. Each of its lots gets the status DISCARDED."""
-        lots = Lot.objects.for_org(self.org).filter(delivery_lines__delivery=delivery).distinct()
+        live_lines = (
+            DeliveryLine.objects.for_org(self.org)
+            .exclude(delivery=delivery)
+            .exclude(delivery__state=DeliveryState.DUPLICATE_MERGED)
+            .exclude(lot=None)
+        )
+        lots = (
+            Lot.objects.for_org(self.org)
+            .filter(delivery_lines__delivery=delivery)
+            .exclude(pk__in=live_lines.values("lot_id"))
+            .distinct()
+        )
         used = [str(lot) for lot in lots.filter(batch_uses__isnull=False).distinct()]
         if used:
             raise DomainError(
