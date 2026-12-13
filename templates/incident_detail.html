@@ -5,6 +5,7 @@
 {% if object.serving %}Buổi phục vụ gốc: <a href="{% url 'trace_serving' object.serving.pk %}">{{ object.serving }}</a>.{% endif %}</p>
 {% if object.closed_at %}
 <p>Đã đóng bởi {{ object.closed_by.username }} lúc {{ object.closed_at|date:"d/m/Y H:i" }}. Kết luận: {{ object.conclusion }}</p>
+{{ hold_form.non_field_errors }}{{ close_form.non_field_errors }}
 {% endif %}
 
 {% if backward %}
