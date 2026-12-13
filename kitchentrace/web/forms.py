@@ -2,6 +2,7 @@ from decimal import Decimal
 from typing import Any
 
 from django import forms
+from django.db.models import QuerySet, Subquery
 from django.forms import formset_factory
 from django.forms.utils import ErrorDict
 from django.utils import timezone
@@ -10,6 +11,11 @@ from kitchentrace.kitchen.models import Batch, HoldOutcome, Location, Lot, Servi
 
 TIME_FORMAT = "%Y-%m-%dT%H:%M"
 EMPTY_CHOICE = "- Chọn một mục -"
+CHOICES = 100
+
+
+def _newest(qs: QuerySet[Any]) -> QuerySet[Any]:
+    return qs.filter(pk__in=Subquery(qs.values("pk")[:CHOICES]))
 
 
 def time_field(label: str) -> forms.DateTimeField:
@@ -137,9 +143,11 @@ class BatchForm(forms.Form):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        field: Any = self.fields["lots"]
+        field.queryset = _newest(field.queryset)
         if not self.is_bound:
             _hint_if_empty(
-                self.fields["lots"],  # type: ignore[arg-type]
+                field,
                 "Chưa có lô hàng khả dụng. Hãy ghi nhận lần nhận hàng trước.",
             )
 
@@ -158,13 +166,15 @@ class ServingForm(forms.Form):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        batches: Any = self.fields["batches"]
+        batches.queryset = _newest(batches.queryset)
         if not self.is_bound:
             _hint_if_empty(
                 self.fields["location"],  # type: ignore[arg-type]
                 "Chưa có điểm phục vụ. Quản trị viên cần tạo trước trong trang Quản trị.",
             )
             _hint_if_empty(
-                self.fields["batches"],  # type: ignore[arg-type]
+                batches,
                 "Chưa có mẻ nấu khả dụng. Hãy ghi nhận mẻ nấu trước.",
             )
 
@@ -173,11 +183,16 @@ class IncidentForm(forms.Form):
     title = forms.CharField(label="Tiêu đề", max_length=200)
     description = forms.CharField(label="Mô tả", widget=forms.Textarea(attrs={"rows": 4}))
     serving = forms.ModelChoiceField(
-        Serving.objects.select_related("location").order_by("-served_at"),
+        Serving.objects.select_related("location").order_by("-served_at", "-pk"),
         label="Buổi phục vụ liên quan",
         required=False,
         empty_label=EMPTY_CHOICE,
     )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        serving: Any = self.fields["serving"]
+        serving.queryset = _newest(serving.queryset)
 
 
 class HoldForm(forms.Form):
@@ -186,6 +201,12 @@ class HoldForm(forms.Form):
         label="Lô cần giữ",
         empty_label=EMPTY_CHOICE,
     )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            lot: Any = self.fields["lot"]
+            lot.queryset = _newest(lot.queryset)
 
 
 class EndHoldForm(forms.Form):

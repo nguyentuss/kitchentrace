@@ -329,3 +329,32 @@ def test_record_forms_show_choice_context_empty_hints_and_cancel_link(client_for
     serving_html = client.get(reverse("serving_new")).content.decode()
     assert f"{batch} · 10/06 11:30" in serving_html
     assert "Chưa có mẻ nấu khả dụng." not in serving_html
+
+
+def test_forms_cap_choice_lists_to_the_newest_rows(client_for, manager, monkeypatch):
+    from kitchentrace.web import forms
+
+    monkeypatch.setattr(forms, "CHOICES", 2)
+    lots = [LotFactory() for _ in range(3)]
+    batches = [BatchFactory(lots=[lots[0]]) for _ in range(3)]
+    servings = [ServingFactory(batches=[batches[0]]) for _ in range(3)]
+    incident = Incident.objects.create(
+        title="Sự cố", description="Mô tả", reported_by=manager, reported_at=timezone.now()
+    )
+    client = client_for(manager)
+
+    batch_html = client.get(reverse("batch_new")).content.decode()
+    assert not _offers(batch_html, "lots", lots[0].pk)
+    assert _offers(batch_html, "lots", lots[2].pk)
+
+    serving_html = client.get(reverse("serving_new")).content.decode()
+    assert not _offers(serving_html, "batches", batches[0].pk)
+    assert _offers(serving_html, "batches", batches[2].pk)
+
+    incident_html = client.get(reverse("incident_new")).content.decode()
+    assert f'value="{servings[0].pk}"' not in incident_html
+    assert f'value="{servings[2].pk}"' in incident_html
+
+    detail_html = client.get(reverse("incident_detail", args=[incident.pk])).content.decode()
+    assert f'value="{lots[0].pk}"' not in detail_html
+    assert f'value="{lots[2].pk}"' in detail_html
