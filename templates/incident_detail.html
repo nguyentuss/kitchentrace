@@ -9,7 +9,7 @@
 
 {% if backward %}
 <h2>Truy vết ngược của buổi phục vụ gốc</h2>
-{% include "trace_sources.html" %}
+{% if not object.closed_at %}{% include "trace_sources.html" with hold_incident=object %}{% else %}{% include "trace_sources.html" %}{% endif %}
 {% endif %}
 
 <h2>Lệnh giữ</h2>
@@ -32,6 +32,7 @@
 </table>
 
 <h2>Buổi phục vụ đã nhận hàng từ lô bị giữ</h2>
+<p>Tổng số suất: {{ exposed_headcount }}.</p>
 <table>
 <thead><tr><th>Lúc phục vụ</th><th>Điểm phục vụ</th><th>Số suất</th></tr></thead>
 <tbody>
