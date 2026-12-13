@@ -70,6 +70,7 @@ class DeliveryList(Rows):
 
 class BatchList(Rows):
     template_name = "batch_list.html"
+    search_fields = ("dish", "lots__product", "lots__supplier_lot_code")
     queryset = Batch.objects.prefetch_related("lots").order_by("-prepared_at", "-pk")
 
 
