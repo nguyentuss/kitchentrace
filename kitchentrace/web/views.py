@@ -204,10 +204,12 @@ class IncidentDetail(Guarded, DetailView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         incident = self.object
         trace = TraceService()
+        exposed = trace.exposure(incident)
         context = {
             "holds": incident.holds.select_related("lot", "placed_by", "ended_by").order_by("pk"),
             "backward": incident.serving and trace.backward(incident.serving),
-            "exposed": trace.exposure(incident),
+            "exposed": exposed,
+            "exposed_headcount": sum(s.headcount for s in exposed),
             "hold_form": forms.HoldForm(),
             "end_form": forms.EndHoldForm(),
             "close_form": forms.CloseForm(),

@@ -239,3 +239,13 @@ def test_list_search_filters_lots_servings_and_incidents(client_for, manager):
     incidents_html = client.get(reverse("incident_list"), {"q": "Nghi thịt bò"}).content.decode()
     assert "Nghi thịt bò" in incidents_html
     assert "Khác" not in incidents_html
+
+
+def test_incident_detail_shows_total_exposed_headcount(client_for, manager, world):
+    ServingFactory(headcount=25, batches=[world.serving.batches.get()])
+    html = (
+        client_for(manager)
+        .get(reverse("incident_detail", args=[world.incident.pk]))
+        .content.decode()
+    )
+    assert "Tổng số suất: 35." in html
