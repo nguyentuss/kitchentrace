@@ -170,7 +170,11 @@ label {
 }
 
 input[type="checkbox"] {
-  margin-right: var(--s2);
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--acc);
 }
 
 input:not([type="checkbox"]),
@@ -189,6 +193,83 @@ fieldset {
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
   margin: 0 0 var(--s3);
+  padding: var(--s3);
+  background: var(--surface);
+}
+
+fieldset legend {
+  font-weight: 600;
+  padding: 0 var(--s2);
+}
+
+.lot-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1.5fr;
+  gap: var(--s3);
+  margin-bottom: 0;
+}
+
+.lot-grid.removable {
+  grid-template-columns: 2fr 1fr 1fr 1.5fr auto;
+  align-items: end;
+}
+
+.lot-grid > div {
+  margin-bottom: 0;
+}
+
+.lot-grid input {
+  max-width: none;
+}
+
+div.checks {
+  max-height: 18rem;
+  overflow-y: auto;
+  margin-bottom: 0;
+}
+
+div.checks > div {
+  margin-bottom: 0;
+}
+
+div.checks label {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-weight: 400;
+  margin-bottom: 0;
+  padding: 0 var(--s2);
+  min-height: var(--target);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+div.checks label:hover {
+  background: var(--acc-wash);
+}
+
+.helptext {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .errorlist {
@@ -284,6 +365,11 @@ fieldset {
     display: block;
     overflow-x: auto;
     white-space: nowrap;
+  }
+
+  .lot-grid,
+  .lot-grid.removable {
+    grid-template-columns: 1fr;
   }
 }
 

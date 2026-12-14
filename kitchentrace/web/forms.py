@@ -3,6 +3,7 @@ from typing import Any
 
 from django import forms
 from django.forms import formset_factory
+from django.forms.utils import ErrorDict
 from django.utils import timezone
 
 from kitchentrace.kitchen.models import Batch, HoldOutcome, Location, Lot, Serving, Supplier
@@ -20,6 +21,36 @@ def time_field(label: str) -> forms.DateTimeField:
     )
 
 
+def _lot_label(lot: Lot) -> str:
+    qty = f"{lot.quantity:f}".rstrip("0").rstrip(".")
+    when = timezone.localtime(lot.delivery.received_at)
+    return f"{lot} · {qty} {lot.unit} · {lot.delivery.supplier} ({when:%d/%m})"
+
+
+def _batch_label(batch: Batch) -> str:
+    return f"{batch} · {timezone.localtime(batch.prepared_at):%d/%m %H:%M}"
+
+
+class LotChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, obj: Any) -> str:
+        return _lot_label(obj)
+
+
+class LotMultipleChoiceField(forms.ModelMultipleChoiceField):
+    def label_from_instance(self, obj: Any) -> str:
+        return _lot_label(obj)
+
+
+class BatchMultipleChoiceField(forms.ModelMultipleChoiceField):
+    def label_from_instance(self, obj: Any) -> str:
+        return _batch_label(obj)
+
+
+def _hint_if_empty(field: forms.ModelChoiceField, text: str) -> None:
+    if field.queryset is not None and not field.queryset.exists():
+        field.help_text = text
+
+
 class LotRowForm(forms.Form):
     product = forms.CharField(label="Sản phẩm", max_length=200)
     quantity = forms.DecimalField(
@@ -31,11 +62,32 @@ class LotRowForm(forms.Form):
     )
 
 
-LotRows = formset_factory(LotRowForm, extra=2)
+LotRows = formset_factory(LotRowForm, extra=1)
+
+
+def _drop_lot_row(data: Any, total: int, raw_index: str) -> Any:
+    try:
+        idx = int(raw_index)
+    except ValueError:
+        return data
+    if total <= 1 or not 0 <= idx < total:
+        return data
+    rows = data.copy()
+    for i in range(idx, total - 1):
+        for field in LotRowForm.base_fields:
+            cur, nxt = f"lots-{i}-{field}", f"lots-{i + 1}-{field}"
+            if nxt in rows:
+                rows[cur] = rows[nxt]
+            else:
+                rows.pop(cur, None)
+    for field in LotRowForm.base_fields:
+        rows.pop(f"lots-{total - 1}-{field}", None)
+    rows["lots-TOTAL_FORMS"] = str(total - 1)
+    return rows
 
 
 class DeliveryForm(forms.Form):
-    """A delivery and its lot rows. The button `add_row` shows one more row and saves nothing."""
+    """A delivery and its lot rows. `add_row` and `remove_row` edit rows and save nothing."""
 
     supplier = forms.ModelChoiceField(
         Supplier.objects.order_by("name"), label="Nhà cung cấp", empty_label=EMPTY_CHOICE
@@ -45,26 +97,51 @@ class DeliveryForm(forms.Form):
 
     def __init__(self, data: Any = None, *args: Any, **kwargs: Any) -> None:
         super().__init__(data, *args, **kwargs)
-        self.adding = data is not None and "add_row" in data
+        if not self.is_bound:
+            _hint_if_empty(
+                self.fields["supplier"],  # type: ignore[arg-type]
+                "Chưa có nhà cung cấp. Quản trị viên cần tạo trước trong trang Quản trị.",
+            )
+        adding = data is not None and "add_row" in data
+        removing = data is not None and "remove_row" in data
+        self.editing = adding or removing
         self.rows = LotRows(data, prefix="lots")
-        if self.adding:
+        if adding:
             rows = data.copy()
             rows["lots-TOTAL_FORMS"] = self.rows.total_form_count() + 1
             self.rows = LotRows(rows, prefix="lots")
+        elif removing:
+            rows = _drop_lot_row(data, self.rows.total_form_count(), data["remove_row"])
+            self.rows = LotRows(rows, prefix="lots")
+        if self.editing:
+            self._errors = ErrorDict()
+            self.rows._errors = [ErrorDict() for _ in self.rows.forms]  # type: ignore[attr-defined]
+            self.rows._non_form_errors = self.rows.error_class()  # type: ignore[attr-defined]
+            for row in self.rows.forms:
+                row._errors = ErrorDict()  # type: ignore[attr-defined]
 
     def is_valid(self) -> bool:
-        valid = super().is_valid() & self.rows.is_valid()
-        return valid and not self.adding
+        if self.editing:
+            return False
+        return super().is_valid() & self.rows.is_valid()
 
 
 class BatchForm(forms.Form):
     dish = forms.CharField(label="Món", max_length=200)
     prepared_at = time_field("Lúc nấu")
-    lots = forms.ModelMultipleChoiceField(
-        Lot.objects.available().order_by("-pk"),
+    lots = LotMultipleChoiceField(
+        Lot.objects.available().select_related("delivery__supplier").order_by("-pk"),
         label="Lô hàng",
-        widget=forms.CheckboxSelectMultiple,
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "checks"}),
     )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            _hint_if_empty(
+                self.fields["lots"],  # type: ignore[arg-type]
+                "Chưa có lô hàng khả dụng. Hãy ghi nhận lần nhận hàng trước.",
+            )
 
 
 class ServingForm(forms.Form):
@@ -73,16 +150,28 @@ class ServingForm(forms.Form):
     )
     served_at = time_field("Lúc phục vụ")
     headcount = forms.IntegerField(label="Số suất", min_value=1)
-    batches = forms.ModelMultipleChoiceField(
+    batches = BatchMultipleChoiceField(
         Batch.objects.servable().order_by("-prepared_at", "-pk"),
         label="Mẻ nấu",
-        widget=forms.CheckboxSelectMultiple,
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "checks"}),
     )
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            _hint_if_empty(
+                self.fields["location"],  # type: ignore[arg-type]
+                "Chưa có điểm phục vụ. Quản trị viên cần tạo trước trong trang Quản trị.",
+            )
+            _hint_if_empty(
+                self.fields["batches"],  # type: ignore[arg-type]
+                "Chưa có mẻ nấu khả dụng. Hãy ghi nhận mẻ nấu trước.",
+            )
 
 
 class IncidentForm(forms.Form):
     title = forms.CharField(label="Tiêu đề", max_length=200)
-    description = forms.CharField(label="Mô tả", widget=forms.Textarea)
+    description = forms.CharField(label="Mô tả", widget=forms.Textarea(attrs={"rows": 4}))
     serving = forms.ModelChoiceField(
         Serving.objects.select_related("location").order_by("-served_at"),
         label="Buổi phục vụ liên quan",
@@ -92,8 +181,10 @@ class IncidentForm(forms.Form):
 
 
 class HoldForm(forms.Form):
-    lot = forms.ModelChoiceField(
-        Lot.objects.available().order_by("-pk"), label="Lô cần giữ", empty_label=EMPTY_CHOICE
+    lot = LotChoiceField(
+        Lot.objects.available().select_related("delivery__supplier").order_by("-pk"),
+        label="Lô cần giữ",
+        empty_label=EMPTY_CHOICE,
     )
 
 
@@ -102,4 +193,4 @@ class EndHoldForm(forms.Form):
 
 
 class CloseForm(forms.Form):
-    conclusion = forms.CharField(label="Kết luận", widget=forms.Textarea)
+    conclusion = forms.CharField(label="Kết luận", widget=forms.Textarea(attrs={"rows": 4}))
