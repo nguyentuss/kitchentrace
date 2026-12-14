@@ -358,3 +358,22 @@ def test_forms_cap_choice_lists_to_the_newest_rows(client_for, manager, monkeypa
     detail_html = client.get(reverse("incident_detail", args=[incident.pk])).content.decode()
     assert f'value="{lots[0].pk}"' not in detail_html
     assert f'value="{lots[2].pk}"' in detail_html
+
+
+def test_acting_on_a_closed_incident_shows_the_rule_error(client_for, manager):
+    closed = Incident.objects.create(
+        title="Sự cố",
+        description="Mô tả",
+        reported_by=manager,
+        reported_at=timezone.now(),
+        closed_by=manager,
+        closed_at=timezone.now(),
+        conclusion="Xong",
+    )
+    client = client_for(manager)
+    hold_res = _post(client, "hold_new", {"lot": LotFactory().pk}, closed.pk)
+    assert hold_res.status_code == 200
+    assert "Sự cố đã đóng." in hold_res.content.decode()
+    close_res = _post(client, "incident_close", {"conclusion": "Lần hai"}, closed.pk)
+    assert close_res.status_code == 200
+    assert "Sự cố đã đóng." in close_res.content.decode()
