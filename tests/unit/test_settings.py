@@ -9,7 +9,16 @@ GOOD_KEY = "k" * 60
 
 
 def _import_prod(monkeypatch, **env):
-    for name in ("SECRET_KEY", "ALLOWED_HOSTS", "DATABASE_URL"):
+    for name in (
+        "SECRET_KEY",
+        "ALLOWED_HOSTS",
+        "DATABASE_URL",
+        "POSTGRES_HOST",
+        "POSTGRES_PORT",
+        "POSTGRES_USER",
+        "POSTGRES_PASSWORD",
+        "POSTGRES_DB",
+    ):
         monkeypatch.delenv(name, raising=False)
     for name, value in env.items():
         monkeypatch.setenv(name, value)
@@ -63,3 +72,22 @@ def test_secret_key_fallbacks_default_to_empty(monkeypatch):
     module = _import_prod(monkeypatch, **_full_env())
     fallbacks = module.SECRET_KEY_FALLBACKS
     assert fallbacks == []
+
+
+def test_prod_reads_postgres_vars_with_special_password_characters(monkeypatch):
+    password = "p@ss#w%rd?/1:2"
+    module = _import_prod(
+        monkeypatch,
+        **_full_env(
+            DATABASE_URL=None,
+            POSTGRES_HOST="db",
+            POSTGRES_USER="kitchentrace",
+            POSTGRES_PASSWORD=password,
+            POSTGRES_DB="kitchentrace",
+        ),
+    )
+    db = module.DATABASES["default"]
+    assert db["ENGINE"] == "django.db.backends.postgresql"
+    assert db["HOST"] == "db"
+    assert db["PASSWORD"] == password
+    assert db["CONN_HEALTH_CHECKS"] is True

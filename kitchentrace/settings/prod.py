@@ -21,11 +21,29 @@ ALLOWED_HOSTS = [h.strip() for h in _required("ALLOWED_HOSTS").split(",") if h.s
 SECRET_KEY_FALLBACKS = [
     k.strip() for k in os.environ.get("SECRET_KEY_FALLBACKS", "").split(",") if k.strip()
 ]
-DATABASES = {
-    "default": dj_database_url.parse(
+
+
+def _database() -> dj_database_url.DBConfig:
+    if (
+        not os.environ.get("DATABASE_URL", "").strip()
+        and os.environ.get("POSTGRES_HOST", "").strip()
+    ):
+        return {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ.get("POSTGRES_DB", "").strip() or "kitchentrace",
+            "USER": os.environ.get("POSTGRES_USER", "").strip() or "kitchentrace",
+            "PASSWORD": _required("POSTGRES_PASSWORD"),
+            "HOST": _required("POSTGRES_HOST"),
+            "PORT": os.environ.get("POSTGRES_PORT", "").strip() or "5432",
+            "CONN_MAX_AGE": 600,
+            "CONN_HEALTH_CHECKS": True,
+        }
+    return dj_database_url.parse(
         _required("DATABASE_URL"), conn_max_age=600, conn_health_checks=True
     )
-}
+
+
+DATABASES = {"default": _database()}
 
 
 def _flag(name: str, default: str) -> bool:
