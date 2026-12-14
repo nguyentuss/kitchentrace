@@ -216,8 +216,9 @@ class IncidentForm(forms.Form):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        serving: Any = self.fields["serving"]
-        serving.queryset = _newest(serving.queryset)
+        if not self.is_bound:
+            serving: Any = self.fields["serving"]
+            serving.queryset = _newest(serving.queryset)
 
 
 class HoldForm(forms.Form):
