@@ -73,7 +73,6 @@ The database holds these constraints.
 - `one_active_hold_per_lot` is a unique index on `lot` for the holds with an empty `ended_at`.
 - `hold_end_is_complete` says that `outcome`, `ended_by`, and `ended_at` are all empty or all set.
 - `incident_close_is_complete` says that `closed_by` and `closed_at` are both empty or both set.
-- `lot_quantity_positive` says that `quantity` is above 0.
 - `serving_headcount_positive` says that `headcount` is 1 or more.
 
 Two enums are columns.

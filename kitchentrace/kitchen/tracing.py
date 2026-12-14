@@ -48,7 +48,7 @@ class TraceService:
         return ForwardTrace(lot, reach, ordered, sum(s.headcount for s in ordered))
 
     def backward(self, serving: Serving) -> BackwardTrace:
-        lots = Lot.objects.select_related("delivery__supplier").with_state().order_by("pk")
+        lots = Lot.objects.select_related("delivery__supplier").order_by("pk")
         batches = Batch.objects.filter(servings=serving).order_by("prepared_at", "pk")
         sources = tuple(
             BatchSource(batch, tuple(batch.lots.all()))

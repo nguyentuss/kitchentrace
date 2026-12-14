@@ -12,15 +12,6 @@
 <header class="topbar"><div class="topbar-inner">
 <a class="brand" href="{% url 'home' %}">KitchenTrace</a>
 {% if user.is_authenticated %}
-<nav class="nav" aria-label="Điều hướng chính">
-{% if can.RECORD %}
-<a href="{% url 'delivery_list' %}">Nhận hàng</a>
-<a href="{% url 'batch_list' %}">Mẻ nấu</a>
-<a href="{% url 'serving_list' %}">Buổi phục vụ</a>
-<a href="{% url 'lot_list' %}">Lô hàng</a>
-{% endif %}
-{% if can.INVESTIGATE %}<a href="{% url 'incident_list' %}">Sự cố</a>{% endif %}
-</nav>
 <span class="userbox">{{ user.username }} · {{ user.get_role_display }} ·
 {% if can.ADMINISTER %}<a href="{% url 'admin:index' %}">Quản trị</a> · {% endif %}
 <a href="{% url 'password_change' %}">Mật khẩu</a> ·

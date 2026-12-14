@@ -5,12 +5,11 @@
 {% if object.serving %}Buổi phục vụ gốc: <a href="{% url 'trace_serving' object.serving.pk %}">{{ object.serving }}</a>.{% endif %}</p>
 {% if object.closed_at %}
 <p>Đã đóng bởi {{ object.closed_by.username }} lúc {{ object.closed_at|date:"d/m/Y H:i" }}. Kết luận: {{ object.conclusion }}</p>
-{{ hold_form.non_field_errors }}{{ close_form.non_field_errors }}
 {% endif %}
 
 {% if backward %}
 <h2>Truy vết ngược của buổi phục vụ gốc</h2>
-{% if not object.closed_at %}{% include "trace_sources.html" with hold_incident=object %}{% else %}{% include "trace_sources.html" %}{% endif %}
+{% include "trace_sources.html" %}
 {% endif %}
 
 <h2>Lệnh giữ</h2>
@@ -33,7 +32,6 @@
 </table>
 
 <h2>Buổi phục vụ đã nhận hàng từ lô bị giữ</h2>
-<div class="stats"><div class="stat">Tổng số suất: <strong>{{ exposed_headcount }}</strong></div></div>
 <table>
 <thead><tr><th>Lúc phục vụ</th><th>Điểm phục vụ</th><th>Số suất</th></tr></thead>
 <tbody>
@@ -46,19 +44,15 @@
 </table>
 
 {% if not object.closed_at %}
-<details class="panel"{% if not backward or hold_form.errors %} open{% endif %}>
-<summary class="btn secondary">{% if backward %}Giữ lô khác{% else %}Giữ một lô{% endif %}</summary>
+<h2>Giữ một lô</h2>
 <form method="post" action="{% url 'hold_new' object.pk %}">{% csrf_token %}
 {{ hold_form.as_div }}
 <p><button class="btn" type="submit">Giữ lô</button></p>
 </form>
-</details>
-<details class="panel"{% if close_form.errors %} open{% endif %}>
-<summary class="btn secondary">Đóng sự cố</summary>
+<h2>Đóng sự cố</h2>
 <form method="post" action="{% url 'incident_close' object.pk %}">{% csrf_token %}
 {{ close_form.as_div }}
 <p><button class="btn" type="submit">Đóng sự cố</button></p>
 </form>
-</details>
 {% endif %}
 {% endblock %}

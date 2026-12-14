@@ -41,10 +41,9 @@ The workflow `.github/workflows/ci.yml` runs on each pull request and on each pu
 | `secrets` | `gitleaks` on the full history |
 | `image` | A build of the image, a size limit of 300 MB, a user that is not root, and an answer from `/healthz` |
 
-The workflow `.github/workflows/docs.yml` runs for a change of the documents, the models, the permission table, the diagram tools, or the workflow file.
-A user can also start it by hand from the Actions tab.
+The workflow `.github/workflows/docs.yml` runs for a change of the documents, the models, the permission table, or the diagram tools.
 Its job `build` runs `export_diagrams --check`, `mkdocs build --strict`, and `tools/render_mermaid.py`.
-Its job `publish` puts the site on GitHub Pages after a push to `main` or a start by hand on `main`.
+Its job `publish` puts the site on GitHub Pages after a push to `main`.
 
 ## Deployment
 

@@ -3,10 +3,10 @@ from typing import Any
 from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.mixins import AccessMixin
-from django.db.models import Count, Q
+from django.db.models import Count
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import reverse, reverse_lazy
+from django.urls import reverse_lazy
 from django.views.generic import DetailView, FormView, ListView
 
 from kitchentrace.accounts.policy import Permission, allows
@@ -43,20 +43,9 @@ class Rows(Guarded, ListView):
     """The newest rows of one table."""
 
     permission = Permission.RECORD
-    search_fields: tuple[str, ...] = ()
 
     def get_queryset(self) -> Any:
-        qs = super().get_queryset()
-        q = self.request.GET.get("q", "").strip()
-        if q and self.search_fields:
-            match = Q()
-            for field in self.search_fields:
-                match |= Q(**{f"{field}__icontains": q})
-            qs = qs.filter(match).distinct()
-        return qs[:ROWS]
-
-    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        return super().get_context_data(q=self.request.GET.get("q", "").strip(), **kwargs)
+        return super().get_queryset()[:ROWS]
 
 
 class DeliveryList(Rows):
@@ -70,13 +59,11 @@ class DeliveryList(Rows):
 
 class BatchList(Rows):
     template_name = "batch_list.html"
-    search_fields = ("dish", "lots__product", "lots__supplier_lot_code")
     queryset = Batch.objects.prefetch_related("lots").order_by("-prepared_at", "-pk")
 
 
 class ServingList(Rows):
     template_name = "serving_list.html"
-    search_fields = ("location__name", "batches__dish")
     queryset = (
         Serving.objects.select_related("location")
         .prefetch_related("batches")
@@ -86,19 +73,12 @@ class ServingList(Rows):
 
 class LotList(Rows):
     template_name = "lot_list.html"
-    search_fields = (
-        "product",
-        "supplier_lot_code",
-        "delivery__supplier__name",
-        "delivery__invoice_ref",
-    )
     queryset = Lot.objects.select_related("delivery__supplier").with_state().order_by("-pk")
 
 
 class IncidentList(Rows):
     permission = Permission.INVESTIGATE
     template_name = "incident_list.html"
-    search_fields = ("title", "description", "serving__location__name")
     queryset = (
         Incident.objects.select_related("serving__location")
         .annotate(hold_count=Count("holds"))
@@ -112,15 +92,12 @@ class Record(Guarded, FormView):
     permission = Permission.RECORD
     template_name = "form.html"
     title: str
-    submit = "Lưu"
 
     def save(self, form: Any) -> object:
         raise NotImplementedError
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        return super().get_context_data(
-            title=self.title, submit=self.submit, cancel_url=self.success_url, **kwargs
-        )
+        return super().get_context_data(title=self.title, submit="Lưu", **kwargs)
 
     def form_valid(self, form: Any) -> HttpResponse:
         try:
@@ -173,22 +150,13 @@ class ServingNew(Record):
 
 class IncidentNew(Record):
     title = "Báo sự cố"
-    submit = "Báo sự cố"
     form_class = forms.IncidentForm
     success_url = reverse_lazy("home")
-    incident: Incident
 
     def save(self, form: Any) -> object:
         data = form.cleaned_data
         service = IncidentService(self.request.user)  # type: ignore[arg-type]
-        self.incident = service.report(data["title"], data["description"], data["serving"])
-        return self.incident
-
-    def get_success_url(self) -> str:
-        user: Any = self.request.user
-        if allows(user.role, Permission.INVESTIGATE):
-            return reverse("incident_detail", args=[self.incident.pk])
-        return super().get_success_url()
+        return service.report(data["title"], data["description"], data["serving"])
 
 
 class TraceLot(Guarded, DetailView):
@@ -197,13 +165,7 @@ class TraceLot(Guarded, DetailView):
     queryset = Lot.objects.select_related("delivery__supplier").with_state()
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        trace = TraceService().forward(self.object)
-        incidents = (
-            Incident.objects.filter(Q(holds__lot=self.object) | Q(serving__in=trace.servings))
-            .distinct()
-            .order_by("-reported_at", "-pk")
-        )
-        return super().get_context_data(trace=trace, incidents=incidents, **kwargs)
+        return super().get_context_data(trace=TraceService().forward(self.object), **kwargs)
 
 
 class TraceServing(Guarded, DetailView):
@@ -223,12 +185,10 @@ class IncidentDetail(Guarded, DetailView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         incident = self.object
         trace = TraceService()
-        exposed = trace.exposure(incident)
         context = {
-            "holds": incident.holds.select_related("lot").order_by("pk"),
+            "holds": incident.holds.select_related("lot", "placed_by", "ended_by").order_by("pk"),
             "backward": incident.serving and trace.backward(incident.serving),
-            "exposed": exposed,
-            "exposed_headcount": sum(s.headcount for s in exposed),
+            "exposed": trace.exposure(incident),
             "hold_form": forms.HoldForm(),
             "end_form": forms.EndHoldForm(),
             "close_form": forms.CloseForm(),

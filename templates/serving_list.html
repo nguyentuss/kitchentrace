@@ -1,7 +1,6 @@
 {% extends "base.html" %}{% block title %}Buổi phục vụ{% endblock %}{% block content %}
 <h1>Buổi phục vụ</h1>
 <p><a class="btn" href="{% url 'serving_new' %}">Ghi nhận buổi phục vụ</a></p>
-<form method="get"><div><label for="q">Tìm kiếm</label><input id="q" type="search" name="q" value="{{ q }}"></div><p><button class="btn secondary" type="submit">Tìm</button></p></form>
 <table>
 <thead><tr><th>Lúc phục vụ</th><th>Điểm phục vụ</th><th>Số suất</th><th>Mẻ nấu</th>{% if can.INVESTIGATE %}<th>Truy vết</th>{% endif %}</tr></thead>
 <tbody>

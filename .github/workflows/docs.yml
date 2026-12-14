@@ -11,7 +11,6 @@ on:
       - "kitchentrace/kitchen/management/commands/export_diagrams.py"
       - "kitchentrace/*/models.py"
       - "tools/render_mermaid.py"
-      - ".github/workflows/docs.yml"
   pull_request:
     paths:
       - "docs/**"
@@ -22,8 +21,6 @@ on:
       - "kitchentrace/kitchen/management/commands/export_diagrams.py"
       - "kitchentrace/*/models.py"
       - "tools/render_mermaid.py"
-      - ".github/workflows/docs.yml"
-  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -42,7 +39,7 @@ jobs:
       - run: uv run --group docs mkdocs build --strict
       - run: uv run python tools/render_mermaid.py
   publish:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -67,4 +64,4 @@ jobs:
         with:
           path: site
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

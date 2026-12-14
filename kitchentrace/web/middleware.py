@@ -1,7 +1,7 @@
 import ipaddress
 from collections.abc import Callable
 
-from django.db import InterfaceError, OperationalError, connection
+from django.db import OperationalError, connection
 from django.http import HttpRequest, HttpResponse
 from django.http.response import HttpResponseBase
 
@@ -28,7 +28,7 @@ class HealthCheckMiddleware:
             try:
                 with connection.cursor() as cursor:
                     cursor.execute("SELECT 1")
-            except (OperationalError, InterfaceError):
+            except OperationalError:
                 return HttpResponse("database error", status=503, content_type="text/plain")
             return HttpResponse("ok", content_type="text/plain")
         return self.get_response(request)

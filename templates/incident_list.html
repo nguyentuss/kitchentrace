@@ -1,7 +1,6 @@
 {% extends "base.html" %}{% block title %}Sự cố{% endblock %}{% block content %}
 <h1>Sự cố</h1>
 <p><a class="btn" href="{% url 'incident_new' %}">Báo sự cố</a></p>
-<form method="get"><div><label for="q">Tìm kiếm</label><input id="q" type="search" name="q" value="{{ q }}"></div><p><button class="btn secondary" type="submit">Tìm</button></p></form>
 <table>
 <thead><tr><th>Lúc báo</th><th>Tiêu đề</th><th>Buổi phục vụ</th><th>Lệnh giữ</th><th>Trạng thái</th></tr></thead>
 <tbody>

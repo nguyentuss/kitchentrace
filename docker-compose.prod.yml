@@ -6,10 +6,7 @@ x-app: &app
   env_file: [.env]
   environment:
     DJANGO_SETTINGS_MODULE: kitchentrace.settings.prod
-    POSTGRES_HOST: db
-    POSTGRES_USER: ${POSTGRES_USER:-kitchentrace}
-    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
-    POSTGRES_DB: ${POSTGRES_DB:-kitchentrace}
+    DATABASE_URL: postgres://${POSTGRES_USER:-kitchentrace}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-kitchentrace}
 
 services:
   db:

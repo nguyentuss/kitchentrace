@@ -91,9 +91,6 @@ class Lot(models.Model):
 
     class Meta:
         verbose_name = verbose_name_plural = "lô hàng"
-        constraints = [
-            models.CheckConstraint(condition=Q(quantity__gt=0), name="lot_quantity_positive")
-        ]
 
     def __str__(self) -> str:
         code = f" {self.supplier_lot_code}" if self.supplier_lot_code else ""
