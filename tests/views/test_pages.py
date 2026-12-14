@@ -167,12 +167,14 @@ def test_remove_row_drops_chosen_lot_and_keeps_remaining_values(client_for, staf
     assert 'class="errorlist"' not in html
     assert Delivery.objects.count() == 0
 
-    bad = _post(
-        client_for(staff),
-        "delivery_new",
-        {"lots-TOTAL_FORMS": 1, "lots-INITIAL_FORMS": 0, "remove_row": "x"},
-    ).content.decode()
-    assert bad.count("<legend>Lô ") == 1
+    for total, index, expected in ((1, "x", 1), (1, "0", 1), (2, "5", 2)):
+        bad = _post(
+            client_for(staff),
+            "delivery_new",
+            {"lots-TOTAL_FORMS": total, "lots-INITIAL_FORMS": 0, "remove_row": index},
+        ).content.decode()
+        assert bad.count("<legend>Lô ") == expected
+    assert bad.index('<button type="submit"') < bad.index('name="remove_row"')
 
 
 def test_time_shows_in_the_time_zone_of_the_configuration(client_for, manager):
