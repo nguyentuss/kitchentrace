@@ -402,7 +402,8 @@ def test_hold_form_collapses_with_trace_and_hints_when_no_lots(client_for, manag
     )
     html = client.get(reverse("incident_detail", args=[no_serving.pk])).content.decode()
     assert "Không còn lô hàng khả dụng để giữ." in html
-    assert "<summary>Giữ một lô</summary>" in html
+    assert '<summary class="btn secondary">Giữ một lô</summary>' in html
+    assert '<summary class="btn secondary">Đóng sự cố</summary>' in html
     assert '<details class="panel" open>' in html
 
     with_serving = Incident.objects.create(
@@ -413,7 +414,7 @@ def test_hold_form_collapses_with_trace_and_hints_when_no_lots(client_for, manag
         reported_at=timezone.now(),
     )
     traced_html = client.get(reverse("incident_detail", args=[with_serving.pk])).content.decode()
-    assert "<summary>Giữ lô khác</summary>" in traced_html
+    assert '<summary class="btn secondary">Giữ lô khác</summary>' in traced_html
     assert '<details class="panel" open>' not in traced_html
 
 

@@ -47,14 +47,14 @@
 
 {% if not object.closed_at %}
 <details class="panel"{% if not backward or hold_form.errors %} open{% endif %}>
-<summary>{% if backward %}Giữ lô khác{% else %}Giữ một lô{% endif %}</summary>
+<summary class="btn secondary">{% if backward %}Giữ lô khác{% else %}Giữ một lô{% endif %}</summary>
 <form method="post" action="{% url 'hold_new' object.pk %}">{% csrf_token %}
 {{ hold_form.as_div }}
 <p><button class="btn" type="submit">Giữ lô</button></p>
 </form>
 </details>
 <details class="panel"{% if close_form.errors %} open{% endif %}>
-<summary>Đóng sự cố</summary>
+<summary class="btn secondary">Đóng sự cố</summary>
 <form method="post" action="{% url 'incident_close' object.pk %}">{% csrf_token %}
 {{ close_form.as_div }}
 <p><button class="btn" type="submit">Đóng sự cố</button></p>
