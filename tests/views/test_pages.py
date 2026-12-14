@@ -430,3 +430,15 @@ def test_incident_form_accepts_older_serving_on_submit(client_for, staff, monkey
     )
     assert res.status_code == 302
     assert Incident.objects.get().serving_id == older.pk
+
+
+def test_incident_new_uses_clear_submit_and_redirects_investigator_to_detail(client_for, manager):
+    client = client_for(manager)
+    html = client.get(reverse("incident_new")).content.decode()
+    assert '<button class="btn" type="submit">Báo sự cố</button>' in html
+    res = _post(
+        client, "incident_new", {"title": "Nghi hỏng", "description": "Có mùi", "serving": ""}
+    )
+    incident = Incident.objects.get()
+    assert res.status_code == 302
+    assert res.url == reverse("incident_detail", args=[incident.pk])
