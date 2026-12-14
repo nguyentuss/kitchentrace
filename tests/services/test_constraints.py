@@ -28,6 +28,12 @@ def test_incident_close_is_complete():
 
 
 @pytest.mark.django_db
+def test_lot_quantity_positive():
+    with pytest.raises(IntegrityError, match="lot_quantity_positive"):
+        LotFactory(quantity=0)
+
+
+@pytest.mark.django_db
 def test_serving_headcount_positive():
     with pytest.raises(IntegrityError, match="serving_headcount_positive"):
         ServingFactory(headcount=0)
