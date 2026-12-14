@@ -2,6 +2,9 @@
 <h1>{{ title }}</h1>
 <form method="post">{% csrf_token %}
 {{ form.as_div }}
-<p><button class="btn" type="submit">{{ submit }}</button></p>
+<p class="actions">
+<button class="btn" type="submit">{{ submit }}</button>
+{% if cancel_url %}<a class="btn secondary" href="{{ cancel_url }}">Hủy</a>{% endif %}
+</p>
 </form>
 {% endblock %}

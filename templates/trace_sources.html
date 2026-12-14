@@ -9,10 +9,10 @@
 </table>
 <h2>Lô hàng và nhà cung cấp</h2>
 <table>
-<thead><tr><th>Lô</th><th>Nhà cung cấp</th><th>Nhận lúc</th></tr></thead>
+<thead><tr><th>Lô</th><th>Nhà cung cấp</th><th>Nhận lúc</th>{% if hold_incident %}<th>Thao tác</th>{% endif %}</tr></thead>
 <tbody>
 {% for lot in backward.lots %}
-<tr><td>{{ lot }}</td><td>{{ lot.delivery.supplier }}</td><td>{{ lot.delivery.received_at|date:"d/m/Y H:i" }}</td></tr>
+<tr><td>{{ lot }}</td><td>{{ lot.delivery.supplier }}</td><td>{{ lot.delivery.received_at|date:"d/m/Y H:i" }}</td>{% if hold_incident %}<td>{% if lot.state == "AVAILABLE" %}<form method="post" action="{% url 'hold_new' hold_incident.pk %}" class="inline">{% csrf_token %}<input type="hidden" name="lot" value="{{ lot.pk }}"><button class="btn secondary" type="submit">Giữ lô</button></form>{% endif %}</td>{% endif %}</tr>
 {% endfor %}
 </tbody>
 </table>

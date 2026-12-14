@@ -1,7 +1,11 @@
 {% extends "base.html" %}{% block title %}Truy vết xuôi{% endblock %}{% block content %}
 <h1>Truy vết xuôi: {{ object }}</h1>
 <p>Nhà cung cấp: {{ object.delivery.supplier }}. Nhận lúc {{ object.delivery.received_at|date:"d/m/Y H:i" }}. Trạng thái: {% if object.state == "HELD" %}đang giữ{% elif object.state == "DISCARDED" %}đã hủy{% else %}có thể dùng{% endif %}.</p>
-<p>Số mẻ nấu: {{ trace.batches|length }}. Số buổi phục vụ: {{ trace.servings|length }}. Tổng số suất: {{ trace.headcount }}.</p>
+<div class="stats">
+<div class="stat">Số mẻ nấu: <strong>{{ trace.batches|length }}</strong></div>
+<div class="stat">Số buổi phục vụ: <strong>{{ trace.servings|length }}</strong></div>
+<div class="stat">Tổng số suất: <strong>{{ trace.headcount }}</strong></div>
+</div>
 <h2>Mẻ nấu</h2>
 <table>
 <thead><tr><th>Mẻ nấu</th><th>Lúc nấu</th><th>Buổi phục vụ</th></tr></thead>
@@ -21,6 +25,17 @@
 <tr><td>{{ serving.served_at|date:"d/m/Y H:i" }}</td><td>{{ serving.location }}</td><td>{{ serving.headcount }}</td></tr>
 {% empty %}
 <tr><td colspan="3">Chưa có buổi phục vụ.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+<h2>Sự cố liên quan</h2>
+<table>
+<thead><tr><th>Lúc báo</th><th>Sự cố</th><th>Trạng thái</th></tr></thead>
+<tbody>
+{% for incident in incidents %}
+<tr><td>{{ incident.reported_at|date:"d/m/Y H:i" }}</td><td><a href="{% url 'incident_detail' incident.pk %}">{{ incident }}</a></td><td>{% if incident.closed_at %}Đã đóng{% else %}Đang mở{% endif %}</td></tr>
+{% empty %}
+<tr><td colspan="3">Chưa có sự cố liên quan.</td></tr>
 {% endfor %}
 </tbody>
 </table>

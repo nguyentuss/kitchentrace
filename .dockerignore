@@ -1,6 +1,16 @@
 .git
 .venv
+.env
+.env.*
 db.sqlite3*
+staticfiles
 tests
 docs
 node_modules
+__pycache__
+*.pyc
+.coverage
+coverage.json
+.mypy_cache
+.pytest_cache
+.ruff_cache

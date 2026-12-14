@@ -1,5 +1,6 @@
 {% extends "base.html" %}{% block title %}Lô hàng{% endblock %}{% block content %}
 <h1>Lô hàng</h1>
+<form method="get"><div><label for="q">Tìm kiếm</label><input id="q" type="search" name="q" value="{{ q }}"></div><p><button class="btn secondary" type="submit">Tìm</button></p></form>
 <table>
 <thead><tr><th>Lô</th><th>Nhà cung cấp</th><th>Số lượng</th><th>Trạng thái</th>{% if can.INVESTIGATE %}<th>Truy vết</th>{% endif %}</tr></thead>
 <tbody>

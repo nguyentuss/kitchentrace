@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% block title %}Mẻ nấu{% endblock %}{% block content %}
 <h1>Mẻ nấu</h1>
 <p><a class="btn" href="{% url 'batch_new' %}">Ghi nhận mẻ nấu</a></p>
+<form method="get"><div><label for="q">Tìm kiếm</label><input id="q" type="search" name="q" value="{{ q }}"></div><p><button class="btn secondary" type="submit">Tìm</button></p></form>
 <table>
 <thead><tr><th>Lúc nấu</th><th>Món</th><th>Lô hàng</th></tr></thead>
 <tbody>
