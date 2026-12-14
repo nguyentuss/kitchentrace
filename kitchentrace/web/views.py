@@ -117,7 +117,9 @@ class Record(Guarded, FormView):
         raise NotImplementedError
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        return super().get_context_data(title=self.title, submit="Lưu", **kwargs)
+        return super().get_context_data(
+            title=self.title, submit="Lưu", cancel_url=self.success_url, **kwargs
+        )
 
     def form_valid(self, form: Any) -> HttpResponse:
         try:
