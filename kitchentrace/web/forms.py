@@ -232,6 +232,7 @@ class HoldForm(forms.Form):
         if not self.is_bound:
             lot: Any = self.fields["lot"]
             lot.queryset = _newest(lot.queryset)
+            _hint_if_empty(lot, "Không còn lô hàng khả dụng để giữ.")
 
 
 class EndHoldForm(forms.Form):
