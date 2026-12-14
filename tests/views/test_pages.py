@@ -377,3 +377,12 @@ def test_acting_on_a_closed_incident_shows_the_rule_error(client_for, manager):
     close_res = _post(client, "incident_close", {"conclusion": "Lần hai"}, closed.pk)
     assert close_res.status_code == 200
     assert "Sự cố đã đóng." in close_res.content.decode()
+
+
+def test_incident_form_serving_option_shows_headcount_and_dishes(client_for, staff):
+    batch = BatchFactory(dish="Thịt kho")
+    ServingFactory(location=LocationFactory(name="Nhà ăn A"), headcount=80, batches=[batch])
+    html = client_for(staff).get(reverse("incident_new")).content.decode()
+    assert "Nhà ăn A" in html
+    assert "80 suất" in html
+    assert "Thịt kho" in html

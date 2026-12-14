@@ -37,6 +37,12 @@ def _batch_label(batch: Batch) -> str:
     return f"{batch} · {timezone.localtime(batch.prepared_at):%d/%m %H:%M}"
 
 
+def _serving_label(serving: Serving) -> str:
+    dishes = ", ".join(batch.dish for batch in serving.batches.all())
+    head = f"{serving} · {serving.headcount} suất"
+    return f"{head} · {dishes}" if dishes else head
+
+
 class LotChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, obj: Any) -> str:
         return _lot_label(obj)
@@ -50,6 +56,11 @@ class LotMultipleChoiceField(forms.ModelMultipleChoiceField):
 class BatchMultipleChoiceField(forms.ModelMultipleChoiceField):
     def label_from_instance(self, obj: Any) -> str:
         return _batch_label(obj)
+
+
+class ServingChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, obj: Any) -> str:
+        return _serving_label(obj)
 
 
 def _hint_if_empty(field: forms.ModelChoiceField, text: str) -> None:
@@ -182,8 +193,10 @@ class ServingForm(forms.Form):
 class IncidentForm(forms.Form):
     title = forms.CharField(label="Tiêu đề", max_length=200)
     description = forms.CharField(label="Mô tả", widget=forms.Textarea(attrs={"rows": 4}))
-    serving = forms.ModelChoiceField(
-        Serving.objects.select_related("location").order_by("-served_at", "-pk"),
+    serving = ServingChoiceField(
+        Serving.objects.select_related("location")
+        .prefetch_related("batches")
+        .order_by("-served_at", "-pk"),
         label="Buổi phục vụ liên quan",
         required=False,
         empty_label=EMPTY_CHOICE,
