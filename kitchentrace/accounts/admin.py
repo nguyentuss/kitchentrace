@@ -6,6 +6,9 @@ from kitchentrace.accounts.models import User
 
 # The role decides each access, so the site shows no group.
 admin.site.unregister(Group)
+admin.site.site_header = "Quản trị KitchenTrace"
+admin.site.site_title = "Quản trị KitchenTrace"
+admin.site.index_title = "Bảng điều khiển"
 
 
 @admin.register(User)

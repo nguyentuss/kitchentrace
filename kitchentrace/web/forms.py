@@ -1,8 +1,9 @@
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 
 from django import forms
-from django.db.models import QuerySet, Subquery
+from django.db.models import Q, QuerySet, Subquery
 from django.forms import formset_factory
 from django.forms.utils import ErrorDict
 from django.utils import timezone
@@ -14,8 +15,28 @@ EMPTY_CHOICE = "- Chọn một mục -"
 CHOICES = 100
 
 
-def _newest(qs: QuerySet[Any]) -> QuerySet[Any]:
-    return qs.filter(pk__in=Subquery(qs.values("pk")[:CHOICES]))
+def _newest(qs: QuerySet[Any], keep: Sequence[int] = ()) -> QuerySet[Any]:
+    top = Subquery(qs.values("pk")[:CHOICES])
+    return qs.filter(Q(pk__in=top) | Q(pk__in=keep)) if keep else qs.filter(pk__in=top)
+
+
+def _selected_pks(form: forms.Form, name: str) -> list[int]:
+    if not form.is_bound:
+        return []
+    raw = form.fields[name].widget.value_from_datadict(form.data, form.files, form.add_prefix(name))
+    items = raw if isinstance(raw, list | tuple) else [raw]
+    pks: list[int] = []
+    for item in items:
+        try:
+            pks.append(int(item))
+        except (TypeError, ValueError):
+            continue
+    return pks
+
+
+def _cap(form: forms.Form, name: str) -> None:
+    field: Any = form.fields[name]
+    field.queryset = _newest(field.queryset, _selected_pks(form, name))
 
 
 def time_field(label: str) -> forms.DateTimeField:
@@ -154,11 +175,10 @@ class BatchForm(forms.Form):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        field: Any = self.fields["lots"]
-        field.queryset = _newest(field.queryset)
+        _cap(self, "lots")
         if not self.is_bound:
             _hint_if_empty(
-                field,
+                self.fields["lots"],  # type: ignore[arg-type]
                 "Chưa có lô hàng khả dụng. Hãy ghi nhận lần nhận hàng trước.",
             )
 
@@ -177,15 +197,14 @@ class ServingForm(forms.Form):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        batches: Any = self.fields["batches"]
-        batches.queryset = _newest(batches.queryset)
+        _cap(self, "batches")
         if not self.is_bound:
             _hint_if_empty(
                 self.fields["location"],  # type: ignore[arg-type]
                 "Chưa có điểm phục vụ. Quản trị viên cần tạo trước trong trang Quản trị.",
             )
             _hint_if_empty(
-                batches,
+                self.fields["batches"],  # type: ignore[arg-type]
                 "Chưa có mẻ nấu khả dụng. Hãy ghi nhận mẻ nấu trước.",
             )
 
@@ -216,9 +235,7 @@ class IncidentForm(forms.Form):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        if not self.is_bound:
-            serving: Any = self.fields["serving"]
-            serving.queryset = _newest(serving.queryset)
+        _cap(self, "serving")
 
 
 class HoldForm(forms.Form):
@@ -230,10 +247,12 @@ class HoldForm(forms.Form):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
+        _cap(self, "lot")
         if not self.is_bound:
-            lot: Any = self.fields["lot"]
-            lot.queryset = _newest(lot.queryset)
-            _hint_if_empty(lot, "Không còn lô hàng khả dụng để giữ.")
+            _hint_if_empty(
+                self.fields["lot"],  # type: ignore[arg-type]
+                "Không còn lô hàng khả dụng để giữ.",
+            )
 
 
 class EndHoldForm(forms.Form):
