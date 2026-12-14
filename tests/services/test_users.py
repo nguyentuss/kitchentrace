@@ -31,11 +31,13 @@ def test_admin_site_holds_only_users_suppliers_and_locations(client_for):
     assert project == {User, Supplier, Location}
     owner = UserFactory(role=Role.ADMIN)
     client = client_for(owner)
-    for url in (
-        reverse("admin:accounts_user_add"),
-        reverse("admin:accounts_user_change", args=[owner.pk]),
-    ):
-        assert client.get(url).status_code == 200
+    assert client.get(reverse("admin:accounts_user_add")).status_code == 200
+    change = client.get(reverse("admin:accounts_user_change", args=[owner.pk]))
+    assert change.status_code == 200
+    change_html = change.content.decode()
+    assert 'name="role"' in change_html
+    assert 'name="groups"' not in change_html
+    assert 'name="user_permissions"' not in change_html
     html = client.get(reverse("admin:index")).content.decode()
     for model in project:
         meta = model._meta
