@@ -345,7 +345,10 @@ div.checks label:hover {
 }
 
 .panel {
-  margin-top: var(--s5);
+  margin-top: var(--s3);
+}
+
+.panel[open] {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
@@ -354,6 +357,7 @@ div.checks label:hover {
 
 .panel summary {
   list-style: none;
+  width: fit-content;
   cursor: pointer;
   font-weight: 600;
 }
