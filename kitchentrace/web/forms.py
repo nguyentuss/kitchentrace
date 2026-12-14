@@ -197,9 +197,9 @@ class IncidentForm(forms.Form):
         Serving.objects.select_related("location")
         .prefetch_related("batches")
         .order_by("-served_at", "-pk"),
-        label="Buổi phục vụ liên quan",
+        label="Buổi phục vụ liên quan (không bắt buộc)",
         required=False,
-        empty_label=EMPTY_CHOICE,
+        empty_label="- Không gắn buổi phục vụ -",
     )
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
