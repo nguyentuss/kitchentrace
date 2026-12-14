@@ -443,3 +443,36 @@ def test_incident_new_uses_clear_submit_and_redirects_investigator_to_detail(cli
     incident = Incident.objects.get()
     assert res.status_code == 302
     assert res.url == reverse("incident_detail", args=[incident.pk])
+
+
+def test_trace_lot_lists_incidents_from_holds_and_servings(client_for, manager):
+    lot = LotFactory(product="Thịt heo")
+    batch = BatchFactory(lots=[lot])
+    serving = ServingFactory(batches=[batch])
+    by_serving = Incident.objects.create(
+        title="Đau bụng sau bữa trưa",
+        description="Mô tả",
+        serving=serving,
+        reported_by=manager,
+        reported_at=timezone.now(),
+    )
+    by_hold = Incident.objects.create(
+        title="Kiểm tra kho",
+        description="Mô tả",
+        reported_by=manager,
+        reported_at=timezone.now(),
+    )
+    other = Incident.objects.create(
+        title="Sự cố không liên quan",
+        description="Mô tả",
+        reported_by=manager,
+        reported_at=timezone.now(),
+    )
+    client = client_for(manager)
+    _post(client, "hold_new", {"lot": lot.pk}, by_hold.pk)
+    html = client.get(reverse("trace_lot", args=[lot.pk])).content.decode()
+    assert reverse("incident_detail", args=[by_serving.pk]) in html
+    assert by_serving.title in html
+    assert reverse("incident_detail", args=[by_hold.pk]) in html
+    assert by_hold.title in html
+    assert other.title not in html

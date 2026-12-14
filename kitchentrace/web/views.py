@@ -197,7 +197,13 @@ class TraceLot(Guarded, DetailView):
     queryset = Lot.objects.select_related("delivery__supplier").with_state()
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        return super().get_context_data(trace=TraceService().forward(self.object), **kwargs)
+        trace = TraceService().forward(self.object)
+        incidents = (
+            Incident.objects.filter(Q(holds__lot=self.object) | Q(serving__in=trace.servings))
+            .distinct()
+            .order_by("-reported_at", "-pk")
+        )
+        return super().get_context_data(trace=trace, incidents=incidents, **kwargs)
 
 
 class TraceServing(Guarded, DetailView):
