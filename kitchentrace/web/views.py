@@ -6,7 +6,7 @@ from django.contrib.auth.mixins import AccessMixin
 from django.db.models import Count, Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.views.generic import DetailView, FormView, ListView
 
 from kitchentrace.accounts.policy import Permission, allows
@@ -112,13 +112,14 @@ class Record(Guarded, FormView):
     permission = Permission.RECORD
     template_name = "form.html"
     title: str
+    submit = "Lưu"
 
     def save(self, form: Any) -> object:
         raise NotImplementedError
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         return super().get_context_data(
-            title=self.title, submit="Lưu", cancel_url=self.success_url, **kwargs
+            title=self.title, submit=self.submit, cancel_url=self.success_url, **kwargs
         )
 
     def form_valid(self, form: Any) -> HttpResponse:
@@ -172,13 +173,22 @@ class ServingNew(Record):
 
 class IncidentNew(Record):
     title = "Báo sự cố"
+    submit = "Báo sự cố"
     form_class = forms.IncidentForm
     success_url = reverse_lazy("home")
+    incident: Incident
 
     def save(self, form: Any) -> object:
         data = form.cleaned_data
         service = IncidentService(self.request.user)  # type: ignore[arg-type]
-        return service.report(data["title"], data["description"], data["serving"])
+        self.incident = service.report(data["title"], data["description"], data["serving"])
+        return self.incident
+
+    def get_success_url(self) -> str:
+        user: Any = self.request.user
+        if allows(user.role, Permission.INVESTIGATE):
+            return reverse("incident_detail", args=[self.incident.pk])
+        return super().get_success_url()
 
 
 class TraceLot(Guarded, DetailView):
