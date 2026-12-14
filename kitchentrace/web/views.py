@@ -209,7 +209,7 @@ class IncidentDetail(Guarded, DetailView):
         trace = TraceService()
         exposed = trace.exposure(incident)
         context = {
-            "holds": incident.holds.select_related("lot", "placed_by", "ended_by").order_by("pk"),
+            "holds": incident.holds.select_related("lot").order_by("pk"),
             "backward": incident.serving and trace.backward(incident.serving),
             "exposed": exposed,
             "exposed_headcount": sum(s.headcount for s in exposed),
