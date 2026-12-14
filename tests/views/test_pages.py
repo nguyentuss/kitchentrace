@@ -415,3 +415,18 @@ def test_hold_form_collapses_with_trace_and_hints_when_no_lots(client_for, manag
     traced_html = client.get(reverse("incident_detail", args=[with_serving.pk])).content.decode()
     assert "<summary>Giữ lô khác</summary>" in traced_html
     assert '<details class="panel" open>' not in traced_html
+
+
+def test_incident_form_accepts_older_serving_on_submit(client_for, staff, monkeypatch):
+    from kitchentrace.web import forms
+
+    monkeypatch.setattr(forms, "CHOICES", 1)
+    older = ServingFactory()
+    ServingFactory()
+    res = _post(
+        client_for(staff),
+        "incident_new",
+        {"title": "Mùi lạ", "description": "Phát hiện ở khay cơm", "serving": older.pk},
+    )
+    assert res.status_code == 302
+    assert Incident.objects.get().serving_id == older.pk
