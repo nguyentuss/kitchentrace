@@ -433,6 +433,59 @@ def test_incident_form_accepts_older_serving_on_submit(client_for, staff, monkey
     assert Incident.objects.get().serving_id == older.pk
 
 
+def test_batch_and_serving_forms_accept_older_choices_on_submit(client_for, staff, monkeypatch):
+    from kitchentrace.web import forms
+
+    monkeypatch.setattr(forms, "CHOICES", 1)
+    older_lot = LotFactory()
+    LotFactory()
+    client = client_for(staff)
+    batch_res = _post(
+        client, "batch_new", {"dish": "Cơm", "prepared_at": STAMP, "lots": [older_lot.pk]}
+    )
+    assert batch_res.status_code == 302
+    older_batch = Batch.objects.get(dish="Cơm")
+    BatchFactory(lots=[older_lot])
+    serving_res = _post(
+        client,
+        "serving_new",
+        {
+            "location": LocationFactory().pk,
+            "served_at": STAMP,
+            "headcount": 20,
+            "batches": [older_batch.pk],
+        },
+    )
+    assert serving_res.status_code == 302
+    assert Serving.objects.get(headcount=20).batches.get() == older_batch
+
+
+def test_failed_incident_and_hold_submits_keep_choice_lists_capped(
+    client_for, manager, monkeypatch
+):
+    from kitchentrace.web import forms
+
+    monkeypatch.setattr(forms, "CHOICES", 1)
+    older_serving = ServingFactory()
+    newest_serving = ServingFactory()
+    older_lot = LotFactory()
+    newest_lot = LotFactory()
+    incident = Incident.objects.create(
+        title="Sự cố", description="Mô tả", reported_by=manager, reported_at=timezone.now()
+    )
+    client = client_for(manager)
+
+    inc_html = _post(
+        client, "incident_new", {"title": "Thiếu mô tả", "description": "", "serving": ""}
+    ).content.decode()
+    assert f'value="{newest_serving.pk}"' in inc_html
+    assert f'value="{older_serving.pk}"' not in inc_html
+
+    hold_html = _post(client, "hold_new", {"lot": ""}, incident.pk).content.decode()
+    assert f'value="{newest_lot.pk}"' in hold_html
+    assert f'value="{older_lot.pk}"' not in hold_html
+
+
 def test_incident_new_uses_clear_submit_and_redirects_investigator_to_detail(client_for, manager):
     client = client_for(manager)
     html = client.get(reverse("incident_new")).content.decode()

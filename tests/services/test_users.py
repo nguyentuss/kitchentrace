@@ -39,6 +39,13 @@ def test_admin_site_holds_only_users_suppliers_and_locations(client_for):
     assert 'name="groups"' not in change_html
     assert 'name="user_permissions"' not in change_html
     html = client.get(reverse("admin:index")).content.decode()
+    assert "Quản trị KitchenTrace" in html
+    assert "Bảng điều khiển" in html
+    assert (admin.site.site_header, admin.site.site_title, admin.site.index_title) == (
+        "Quản trị KitchenTrace",
+        "Quản trị KitchenTrace",
+        "Bảng điều khiển",
+    )
     for model in project:
         meta = model._meta
         assert reverse(f"admin:{meta.app_label}_{meta.model_name}_changelist") in html
