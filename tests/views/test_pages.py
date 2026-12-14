@@ -388,3 +388,5 @@ def test_incident_form_serving_option_shows_headcount_and_dishes(client_for, sta
     assert "Thịt kho" in html
     assert "không bắt buộc" in html
     assert "- Không gắn buổi phục vụ -" in html
+    assert "Ví dụ: Món thịt kho có mùi lạ ở Nhà ăn A" in html
+    assert "Nêu biểu hiện, thời điểm phát hiện" in html

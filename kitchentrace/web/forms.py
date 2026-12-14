@@ -191,8 +191,20 @@ class ServingForm(forms.Form):
 
 
 class IncidentForm(forms.Form):
-    title = forms.CharField(label="Tiêu đề", max_length=200)
-    description = forms.CharField(label="Mô tả", widget=forms.Textarea(attrs={"rows": 4}))
+    title = forms.CharField(
+        label="Tiêu đề",
+        max_length=200,
+        widget=forms.TextInput(attrs={"placeholder": "Ví dụ: Món thịt kho có mùi lạ ở Nhà ăn A"}),
+    )
+    description = forms.CharField(
+        label="Mô tả",
+        widget=forms.Textarea(
+            attrs={
+                "rows": 4,
+                "placeholder": "Nêu biểu hiện, thời điểm phát hiện, số người ảnh hưởng (nếu có).",
+            }
+        ),
+    )
     serving = ServingChoiceField(
         Serving.objects.select_related("location")
         .prefetch_related("batches")
