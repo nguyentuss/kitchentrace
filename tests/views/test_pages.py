@@ -390,3 +390,28 @@ def test_incident_form_serving_option_shows_headcount_and_dishes(client_for, sta
     assert "- Không gắn buổi phục vụ -" in html
     assert "Ví dụ: Món thịt kho có mùi lạ ở Nhà ăn A" in html
     assert "Nêu biểu hiện, thời điểm phát hiện" in html
+
+
+def test_hold_form_collapses_with_trace_and_hints_when_no_lots(client_for, manager):
+    client = client_for(manager)
+    no_serving = Incident.objects.create(
+        title="Không buổi phục vụ",
+        description="Mô tả",
+        reported_by=manager,
+        reported_at=timezone.now(),
+    )
+    html = client.get(reverse("incident_detail", args=[no_serving.pk])).content.decode()
+    assert "Không còn lô hàng khả dụng để giữ." in html
+    assert "<summary>Giữ một lô</summary>" in html
+    assert '<details class="panel" open>' in html
+
+    with_serving = Incident.objects.create(
+        title="Có buổi phục vụ",
+        description="Mô tả",
+        serving=ServingFactory(),
+        reported_by=manager,
+        reported_at=timezone.now(),
+    )
+    traced_html = client.get(reverse("incident_detail", args=[with_serving.pk])).content.decode()
+    assert "<summary>Giữ lô khác</summary>" in traced_html
+    assert '<details class="panel" open>' not in traced_html
