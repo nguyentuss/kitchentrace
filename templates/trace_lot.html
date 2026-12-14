@@ -28,4 +28,15 @@
 {% endfor %}
 </tbody>
 </table>
+<h2>Sự cố liên quan</h2>
+<table>
+<thead><tr><th>Lúc báo</th><th>Sự cố</th><th>Trạng thái</th></tr></thead>
+<tbody>
+{% for incident in incidents %}
+<tr><td>{{ incident.reported_at|date:"d/m/Y H:i" }}</td><td><a href="{% url 'incident_detail' incident.pk %}">{{ incident }}</a></td><td>{% if incident.closed_at %}Đã đóng{% else %}Đang mở{% endif %}</td></tr>
+{% empty %}
+<tr><td colspan="3">Chưa có sự cố liên quan.</td></tr>
+{% endfor %}
+</tbody>
+</table>
 {% endblock %}

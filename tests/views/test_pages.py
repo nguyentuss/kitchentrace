@@ -377,3 +377,102 @@ def test_acting_on_a_closed_incident_shows_the_rule_error(client_for, manager):
     close_res = _post(client, "incident_close", {"conclusion": "Lần hai"}, closed.pk)
     assert close_res.status_code == 200
     assert "Sự cố đã đóng." in close_res.content.decode()
+
+
+def test_incident_form_serving_option_shows_headcount_and_dishes(client_for, staff):
+    batch = BatchFactory(dish="Thịt kho")
+    ServingFactory(location=LocationFactory(name="Nhà ăn A"), headcount=80, batches=[batch])
+    html = client_for(staff).get(reverse("incident_new")).content.decode()
+    assert "Nhà ăn A" in html
+    assert "80 suất" in html
+    assert "Thịt kho" in html
+    assert "không bắt buộc" in html
+    assert "- Không gắn buổi phục vụ -" in html
+    assert "Ví dụ: Món thịt kho có mùi lạ ở Nhà ăn A" in html
+    assert "Nêu biểu hiện, thời điểm phát hiện" in html
+
+
+def test_hold_form_collapses_with_trace_and_hints_when_no_lots(client_for, manager):
+    client = client_for(manager)
+    no_serving = Incident.objects.create(
+        title="Không buổi phục vụ",
+        description="Mô tả",
+        reported_by=manager,
+        reported_at=timezone.now(),
+    )
+    html = client.get(reverse("incident_detail", args=[no_serving.pk])).content.decode()
+    assert "Không còn lô hàng khả dụng để giữ." in html
+    assert '<summary class="btn secondary">Giữ một lô</summary>' in html
+    assert '<summary class="btn secondary">Đóng sự cố</summary>' in html
+    assert '<details class="panel" open>' in html
+
+    with_serving = Incident.objects.create(
+        title="Có buổi phục vụ",
+        description="Mô tả",
+        serving=ServingFactory(),
+        reported_by=manager,
+        reported_at=timezone.now(),
+    )
+    traced_html = client.get(reverse("incident_detail", args=[with_serving.pk])).content.decode()
+    assert '<summary class="btn secondary">Giữ lô khác</summary>' in traced_html
+    assert '<details class="panel" open>' not in traced_html
+
+
+def test_incident_form_accepts_older_serving_on_submit(client_for, staff, monkeypatch):
+    from kitchentrace.web import forms
+
+    monkeypatch.setattr(forms, "CHOICES", 1)
+    older = ServingFactory()
+    ServingFactory()
+    res = _post(
+        client_for(staff),
+        "incident_new",
+        {"title": "Mùi lạ", "description": "Phát hiện ở khay cơm", "serving": older.pk},
+    )
+    assert res.status_code == 302
+    assert Incident.objects.get().serving_id == older.pk
+
+
+def test_incident_new_uses_clear_submit_and_redirects_investigator_to_detail(client_for, manager):
+    client = client_for(manager)
+    html = client.get(reverse("incident_new")).content.decode()
+    assert '<button class="btn" type="submit">Báo sự cố</button>' in html
+    res = _post(
+        client, "incident_new", {"title": "Nghi hỏng", "description": "Có mùi", "serving": ""}
+    )
+    incident = Incident.objects.get()
+    assert res.status_code == 302
+    assert res.url == reverse("incident_detail", args=[incident.pk])
+
+
+def test_trace_lot_lists_incidents_from_holds_and_servings(client_for, manager):
+    lot = LotFactory(product="Thịt heo")
+    batch = BatchFactory(lots=[lot])
+    serving = ServingFactory(batches=[batch])
+    by_serving = Incident.objects.create(
+        title="Đau bụng sau bữa trưa",
+        description="Mô tả",
+        serving=serving,
+        reported_by=manager,
+        reported_at=timezone.now(),
+    )
+    by_hold = Incident.objects.create(
+        title="Kiểm tra kho",
+        description="Mô tả",
+        reported_by=manager,
+        reported_at=timezone.now(),
+    )
+    other = Incident.objects.create(
+        title="Sự cố không liên quan",
+        description="Mô tả",
+        reported_by=manager,
+        reported_at=timezone.now(),
+    )
+    client = client_for(manager)
+    _post(client, "hold_new", {"lot": lot.pk}, by_hold.pk)
+    html = client.get(reverse("trace_lot", args=[lot.pk])).content.decode()
+    assert reverse("incident_detail", args=[by_serving.pk]) in html
+    assert by_serving.title in html
+    assert reverse("incident_detail", args=[by_hold.pk]) in html
+    assert by_hold.title in html
+    assert other.title not in html

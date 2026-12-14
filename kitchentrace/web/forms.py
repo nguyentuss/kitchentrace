@@ -37,6 +37,12 @@ def _batch_label(batch: Batch) -> str:
     return f"{batch} · {timezone.localtime(batch.prepared_at):%d/%m %H:%M}"
 
 
+def _serving_label(serving: Serving) -> str:
+    dishes = ", ".join(batch.dish for batch in serving.batches.all())
+    head = f"{serving} · {serving.headcount} suất"
+    return f"{head} · {dishes}" if dishes else head
+
+
 class LotChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, obj: Any) -> str:
         return _lot_label(obj)
@@ -50,6 +56,11 @@ class LotMultipleChoiceField(forms.ModelMultipleChoiceField):
 class BatchMultipleChoiceField(forms.ModelMultipleChoiceField):
     def label_from_instance(self, obj: Any) -> str:
         return _batch_label(obj)
+
+
+class ServingChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, obj: Any) -> str:
+        return _serving_label(obj)
 
 
 def _hint_if_empty(field: forms.ModelChoiceField, text: str) -> None:
@@ -180,19 +191,34 @@ class ServingForm(forms.Form):
 
 
 class IncidentForm(forms.Form):
-    title = forms.CharField(label="Tiêu đề", max_length=200)
-    description = forms.CharField(label="Mô tả", widget=forms.Textarea(attrs={"rows": 4}))
-    serving = forms.ModelChoiceField(
-        Serving.objects.select_related("location").order_by("-served_at", "-pk"),
-        label="Buổi phục vụ liên quan",
+    title = forms.CharField(
+        label="Tiêu đề",
+        max_length=200,
+        widget=forms.TextInput(attrs={"placeholder": "Ví dụ: Món thịt kho có mùi lạ ở Nhà ăn A"}),
+    )
+    description = forms.CharField(
+        label="Mô tả",
+        widget=forms.Textarea(
+            attrs={
+                "rows": 4,
+                "placeholder": "Nêu biểu hiện, thời điểm phát hiện, số người ảnh hưởng (nếu có).",
+            }
+        ),
+    )
+    serving = ServingChoiceField(
+        Serving.objects.select_related("location")
+        .prefetch_related("batches")
+        .order_by("-served_at", "-pk"),
+        label="Buổi phục vụ liên quan (không bắt buộc)",
         required=False,
-        empty_label=EMPTY_CHOICE,
+        empty_label="- Không gắn buổi phục vụ -",
     )
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        serving: Any = self.fields["serving"]
-        serving.queryset = _newest(serving.queryset)
+        if not self.is_bound:
+            serving: Any = self.fields["serving"]
+            serving.queryset = _newest(serving.queryset)
 
 
 class HoldForm(forms.Form):
@@ -207,6 +233,7 @@ class HoldForm(forms.Form):
         if not self.is_bound:
             lot: Any = self.fields["lot"]
             lot.queryset = _newest(lot.queryset)
+            _hint_if_empty(lot, "Không còn lô hàng khả dụng để giữ.")
 
 
 class EndHoldForm(forms.Form):
